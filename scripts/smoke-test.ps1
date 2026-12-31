@@ -28,8 +28,10 @@ Desktop; Shot "0-before"
 # 1. A plain colour behind the icons.
 Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--test"
 Start-Sleep 8; Shot "1-colour-test"
-$bitmap = Capture; $middle = $bitmap.GetPixel($bitmap.Width - 100, 100); $bitmap.Dispose()
-Check ($middle.R -eq 147 -and $middle.G -eq 112 -and $middle.B -eq 219) "colour test shows behind the icons"
+# Most of the desktop, as the build machine may have windows of its own open over part of it.
+$points = Sample
+$purple = [System.Drawing.Color]::FromArgb(147, 112, 219).ToArgb()
+Check (@($points | Where-Object { $_ -eq $purple }).Count -gt $points.Count / 2) "colour test shows behind the icons"
 StopAll
 
 choco install mpv ffmpeg -y --no-progress | Out-Null

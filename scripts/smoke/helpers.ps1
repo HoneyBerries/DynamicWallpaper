@@ -28,6 +28,10 @@ function Changes($seconds) {
 }
 
 # Escape closes the Start menu if Windows opened it.
+# True if some two-second look shows no change at all. A moving wallpaper changes in every one of them,
+# while a pop-up of the build machine's own disturbs only one.
+function StandsStill { foreach ($try in 1..3) { if ((Changes 2) -eq 0) { return $true } }; return $false }
+
 # The ARM image opens a WSL window of its own now and then, over the desktop being looked at.
 function Desktop { Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3 }
 function StopAll { Get-Process DynamicWallpaper*, mpv -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
