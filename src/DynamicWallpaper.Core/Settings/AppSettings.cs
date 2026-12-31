@@ -16,6 +16,7 @@ public sealed class AppSettings
     public List<LibraryItem> Library { get; set; } = new();
     public PlaylistSettings Playlist { get; set; } = new();
     public PauseSettings Pause { get; set; } = new();
+    public NightSettings Night { get; set; } = new();
     /// <summary>Stretch one wallpaper over all monitors instead of giving each its own.</summary>
     public bool Span { get; set; }
     public bool MuteAll { get; set; }
@@ -46,28 +47,35 @@ public sealed class AppSettings
     {
         Library.RemoveAll(i => Same(i.Source, source));
         Playlist.Items.RemoveAll(s => Same(s, source));
+        if (Same(Night.Source, source)) Night.Source = "";
         foreach (var key in Monitors.Where(p => Same(p.Value, source)).Select(p => p.Key).ToList()) Monitors.Remove(key);
     }
 
     /// <summary>
-    /// Choosing for "all monitors" replaces the per-monitor choices and stops the playlist.
-    /// An empty source for one monitor means that monitor shows nothing.
+    /// Choosing for "all monitors" replaces the per-monitor choices and stops the playlist, and also the
+    /// night wallpaper if it is showing, so that the choice is seen. An empty source for one monitor means
+    /// that monitor shows nothing.
     /// </summary>
-    public void SetWallpaper(string monitor, string source)
+    public void SetWallpaper(string monitor, string source, TimeOnly? time = null)
     {
         if (monitor == AllMonitors)
         {
             Monitors.Clear();
             Playlist.Enabled = false;
+            if (Night.IsNow(time ?? TimeOnly.FromDateTime(DateTime.Now))) Night.Enabled = false;
         }
         if (source.Length == 0 && monitor == AllMonitors) Monitors.Remove(monitor);
         else Monitors[monitor] = source;
     }
 
-    /// <summary>What a monitor should show. A monitor's own choice beats the playlist, which beats "all monitors".</summary>
-    public string? SourceFor(string monitor, string? playlistCurrent = null)
+    /// <summary>
+    /// What a monitor should show. A monitor's own choice beats the night wallpaper, which beats the
+    /// playlist, which beats "all monitors".
+    /// </summary>
+    public string? SourceFor(string monitor, string? playlistCurrent = null, bool night = false)
     {
-        if (Monitors.TryGetValue(monitor, out var own)) return own.Length > 0 ? own : null;
+        if (monitor != AllMonitors && Monitors.TryGetValue(monitor, out var own)) return own.Length > 0 ? own : null;
+        if (night) return Night.Source;
         if (Playlist.Enabled && !string.IsNullOrEmpty(playlistCurrent)) return playlistCurrent;
         return Monitors.TryGetValue(AllMonitors, out var all) && all.Length > 0 ? all : null;
     }
@@ -79,6 +87,8 @@ public sealed class AppSettings
         Library ??= new();
         Playlist ??= new();
         Pause ??= new();
+        Night ??= new();
+        Night.Source ??= "";
         Playlist.Items ??= new();
         Pause.Apps ??= new();
         Theme = Theme is "Light" or "Dark" ? Theme : "System";

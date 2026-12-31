@@ -164,7 +164,9 @@ public sealed partial class LibraryPage : Page
     void ShowStatus()
     {
         if (Selected is not { } card) return;
-        Status.Text = Settings.Monitors.TryGetValue(Monitor, out var current) && current == card.Item.Source
+        bool night = Monitor == AppSettings.AllMonitors && Settings.Night.IsNow(TimeOnly.FromDateTime(DateTime.Now));
+        Status.Text = night ? "It is night, so the night wallpaper is showing."
+            : Settings.Monitors.TryGetValue(Monitor, out var current) && current == card.Item.Source
             ? "This is the wallpaper here now."
             : Settings.Playlist.Enabled ? "A playlist is running." : "";
     }

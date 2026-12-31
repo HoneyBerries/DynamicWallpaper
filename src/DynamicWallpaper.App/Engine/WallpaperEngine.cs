@@ -22,7 +22,7 @@ internal sealed class WallpaperEngine : IDisposable
     AppSettings settings = new();
     string? playlistCurrent;
     DateTime nextChange;
-    bool disposed, applied, muted, manuallyPaused;
+    bool disposed, applied, muted, manuallyPaused, night;
 
     public event Action<string>? Problem;
 
@@ -110,8 +110,11 @@ internal sealed class WallpaperEngine : IDisposable
         Reconcile();
     }
 
+    bool IsNight => settings.Night.IsNow(TimeOnly.FromDateTime(DateTime.Now));
+
     void Reconcile()
     {
+        night = IsNight;
         var screens = Screen.AllScreens;
         var surfaces = settings.Span && screens.Length > 1
             ? [(AppSettings.SpanMonitor, screens.Select(s => s.Bounds.ToRectI()).Aggregate((all, next) => all.Union(next)))]
@@ -128,6 +131,8 @@ internal sealed class WallpaperEngine : IDisposable
         if (slots.Count == 0)
         {
             StopAll();
+            // Keep watching the clock: there may be something to show when night starts or ends.
+            if (settings.Night.Enabled) timer.Start();
             return;
         }
         timer.Start();
@@ -162,7 +167,7 @@ internal sealed class WallpaperEngine : IDisposable
 
     PlayerSpec? SpecFor(string monitor, RectI bounds)
     {
-        var source = settings.SourceFor(monitor, playlistCurrent);
+        var source = settings.SourceFor(monitor, playlistCurrent, night);
         if (source is null) return null;
         var item = settings.ItemFor(source);
         // Only the options that affect this kind of wallpaper, so that others do not restart it.
@@ -178,6 +183,11 @@ internal sealed class WallpaperEngine : IDisposable
     void Tick()
     {
         if (disposed) return;
+        if (IsNight != night)
+        {
+            Reconcile();
+            return;
+        }
         layer ??= DesktopLayer.FindLayer();
         if (layer is null) return;
 

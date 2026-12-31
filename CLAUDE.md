@@ -53,15 +53,16 @@ looks for `mpv.exe` only in its own `mpv\` folder. Both paths must keep working:
 
 **Settings flow.** The settings program writes `%APPDATA%\DynamicWallpaper\settings.json` and sets the
 named event in `AppPaths.ReloadEvent`; the tray app reloads and `WallpaperEngine.Apply` reconciles.
-Both processes touch the file, so reads and writes retry, and a file that could not be read is never
-overwritten.
+Both processes touch the file, so they take turns through a named mutex, the settings window re-reads it
+when the tray app changes it, and a file that could not be read is never overwritten.
 
 **Commands.** A second copy of the tray app forwards its command line (`AppCommand`) to the running one
 over a named pipe (`CommandPipe`). The Explorer right-click entry is just `--set "%1"`.
 
 **Engine.** `WallpaperEngine` builds one `PlayerSpec` per monitor (or one for all, when spanning) and restarts a player only when its
 spec changes, so a spec must contain only options that affect that kind of wallpaper. A 500 ms tick
-applies `PausePolicy`, replaces lost players and keeps windows placed. When a wallpaper changes, the old
+applies `PausePolicy`, replaces lost players, keeps windows placed and notices when night starts or ends.
+What a monitor shows is decided in one place, `AppSettings.SourceFor`. When a wallpaper changes, the old
 player stays until the new one is attached (`Slot.Previous`).
 
 **Player protocol.** mpv is controlled with JSON over a named pipe and found by its window title. The

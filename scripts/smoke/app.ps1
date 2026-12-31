@@ -47,7 +47,22 @@ Start-Sleep 5
 Check (-not (Get-Process DynamicWallpaper, mpv -ErrorAction SilentlyContinue)) "--quit closes the app and its player"
 StopAll
 
-# 12. The playlist moves on.
+# 12. At night another wallpaper shows, and the day one returns.
+$now = Get-Date
+$night = @{ Enabled = $true; Source = $second; From = $now.AddHours(-1).ToString('HH:mm:ss'); Until = $now.AddHours(1).ToString('HH:mm:ss') }
+Configure $web 'System' @{ Night = $night }
+StartApp
+Check ([bool](Get-Process mpv -ErrorAction SilentlyContinue)) "the night wallpaper shows at night"
+$night.Until = $now.AddMinutes(-30).ToString('HH:mm:ss')
+$attached = LogCount 'Desktop: attached'
+Configure $web 'System' @{ Night = $night }
+$reload = [System.Threading.EventWaitHandle]::OpenExisting('DynamicWallpaper.Reload'); $reload.Set() | Out-Null; $reload.Dispose()
+Check (WaitLog 'Desktop: attached' $attached 40) "the day wallpaper returns after the night"
+Start-Sleep 3
+Check (-not (Get-Process mpv -ErrorAction SilentlyContinue)) "the night wallpaper is closed in the day"
+StopAll
+
+# 13. The playlist moves on.
 Configure $video 'Dark' @{ Playlist = @{ Enabled = $true; IntervalMinutes = 1; Items = @($video, $second) }; Monitors = @{} }
 StartApp; Desktop; Shot "5-playlist-first"
 $attached = LogCount 'Desktop: attached'

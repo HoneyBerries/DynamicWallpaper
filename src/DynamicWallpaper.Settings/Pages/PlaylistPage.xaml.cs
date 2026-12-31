@@ -8,6 +8,7 @@ namespace DynamicWallpaper.Settings.Pages;
 public sealed partial class PlaylistPage : Page
 {
     static PlaylistSettings Playlist => SettingsStore.Current.Playlist;
+    static NightSettings Night => SettingsStore.Current.Night;
 
     readonly bool loading = true;
 
@@ -30,6 +31,16 @@ public sealed partial class PlaylistPage : Page
             Items.Children.Add(box);
         }
         if (Items.Children.Count == 0) Items.Children.Add(new TextBlock { Text = "Add wallpapers in the Library first." });
+
+        NightEnabled.IsOn = Night.Enabled;
+        foreach (var item in SettingsStore.Current.Library)
+        {
+            var choice = new ComboBoxItem { Content = item.Name, Tag = item.Source };
+            NightWallpaper.Items.Add(choice);
+            if (string.Equals(item.Source, Night.Source, StringComparison.OrdinalIgnoreCase)) NightWallpaper.SelectedItem = choice;
+        }
+        NightFrom.Time = Night.From.ToTimeSpan();
+        NightUntil.Time = Night.Until.ToTimeSpan();
         loading = false;
     }
 
@@ -45,6 +56,22 @@ public sealed partial class PlaylistPage : Page
     {
         if (loading || double.IsNaN(args.NewValue)) return;
         Playlist.IntervalMinutes = (int)Math.Clamp(args.NewValue, 1, 1440);
+        SettingsStore.Changed();
+    }
+
+    void NightChanged(object sender, RoutedEventArgs e)
+    {
+        if (loading) return;
+        Night.Enabled = NightEnabled.IsOn;
+        Night.Source = (NightWallpaper.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+        SettingsStore.Changed();
+    }
+
+    void NightTimeChanged(object? sender, TimePickerValueChangedEventArgs e)
+    {
+        if (loading) return;
+        Night.From = TimeOnly.FromTimeSpan(NightFrom.Time);
+        Night.Until = TimeOnly.FromTimeSpan(NightUntil.Time);
         SettingsStore.Changed();
     }
 

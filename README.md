@@ -21,12 +21,16 @@ choose **Restart wallpapers** from the icon near the clock.
 ## What it does
 - A video, picture, web page or website behind your icons: per monitor, or one stretched across all.
 - A playlist that changes the wallpaper on a timer, fading from one to the next.
+- A different wallpaper at night, between times you choose.
+- Changing the wallpaper straight from the icon's menu.
 - Pauses when windows or games cover the screen, when the PC is locked, on battery, on remote desktop,
   or while programs you choose are running.
 - Light and dark settings window (WinUI 3), an icon near the clock, and keyboard shortcuts:
   Ctrl+Alt+Shift+**P** pause, **M** mute, **N** next.
 - "Set as Dynamic Wallpaper" in File Explorer's right-click menu (turn it on under General;
   on Windows 11 it is under "Show more options").
+
+Choosing a wallpaper for all monitors turns the playlist off, and the night wallpaper too if it is night.
 
 ## Command line
 These control the running copy, or start it:

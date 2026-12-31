@@ -12,6 +12,11 @@
             <Border Style="{StaticResource Card}">
                 <StackPanel x:Name="Items" />
             </Border>
+            <TextBlock Text="At night" Style="{StaticResource SectionTitle}" />
+            <ToggleSwitch x:Name="NightEnabled" Header="Show another wallpaper at night" Toggled="NightChanged" />
+            <ComboBox x:Name="NightWallpaper" Header="Night wallpaper" MinWidth="240" SelectionChanged="NightChanged" />
+            <TimePicker x:Name="NightFrom" Header="Night starts" TimeChanged="NightTimeChanged" />
+            <TimePicker x:Name="NightUntil" Header="Night ends" TimeChanged="NightTimeChanged" />
         </StackPanel>
     </ScrollViewer>
 </Page>

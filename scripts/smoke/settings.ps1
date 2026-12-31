@@ -1,6 +1,6 @@
 # The settings window: how every page looks, then using it the way a person would.
 
-# 13. Every settings page in both themes, and the tray menu.
+# 14. Every settings page in both themes, and the tray menu.
 foreach ($theme in 'Light', 'Dark') {
     Configure $video $theme @{ Pause = @{ Apps = @(@{ Process = 'game' }) }; Playlist = @{ Items = @($video) } }
     foreach ($page in 'library', 'playlist', 'performance', 'general') {
@@ -11,10 +11,17 @@ foreach ($theme in 'Light', 'Dark') {
     }
     Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--background --show-menu"
     Start-Sleep 6; Shot "6-$($theme.ToLower())-tray-menu"
+    $change = Element (ProcessWindow DynamicWallpaper) 'Change wallpaper' 'MenuItem'
+    Expand $change
+    Shot "6-$($theme.ToLower())-tray-list"
+    $attached = LogCount 'Desktop: attached'
+    Press (Element $change 'Fractal' 'MenuItem')
+    Check (WaitLog 'Desktop: attached' $attached) "a wallpaper can be chosen from the tray menu ($theme)"
+    Check ((ReadSettings).Monitors.'*' -eq $second) "the choice from the tray menu is saved ($theme)"
     StopAll
 }
 
-# 14. From nothing, like a first install.
+# 15. From nothing, like a first install.
 Remove-Item "$config\settings.json*" -Force -ErrorAction SilentlyContinue
 Start-Process "$App\DynamicWallpaper.exe"
 $window = SettingsWindow
@@ -48,6 +55,16 @@ Flip (Element $window 'Play a playlist')
 Start-Sleep 2
 Check (@((ReadSettings).Playlist.Items).Count -eq 2 -and (ReadSettings).Playlist.Enabled) "a playlist can be made"
 Flip (Element $window 'Play a playlist')
+
+Flip (Element $window 'Show another wallpaper at night')
+$list = Element $window 'Night wallpaper' 'ComboBox'
+Reveal $list
+Expand $list
+Choose (Element $window 'Drift' 'ListItem')
+$night = (ReadSettings).Night
+Check ($night.Enabled -and $night.Source -match 'Drift\.html$') "a night wallpaper can be chosen"
+Shot "9-night"
+Flip (Element $window 'Show another wallpaper at night')
 
 Choose (Element $window 'Performance' 'ListItem')
 TypeInto (Element (Element $window 'Program name') $null 'Edit') 'mspaint.exe'

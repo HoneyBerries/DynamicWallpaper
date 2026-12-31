@@ -17,7 +17,7 @@ internal sealed class TrayApp : ApplicationContext
 
     public TrayApp(bool showSettings, bool showMenu, AppCommand? command)
     {
-        tray = new TrayIcon(ShowSettings, engine, ExitThread);
+        tray = new TrayIcon(ShowSettings, source => SetWallpaper(source, 0), engine, ExitThread);
         engine.Problem += message =>
         {
             Log.Write(message);
