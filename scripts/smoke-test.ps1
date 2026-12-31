@@ -6,7 +6,11 @@ $App = (Resolve-Path $App).Path
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type -Namespace Smoke -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();'
+Add-Type -Namespace Smoke -Name User32 -MemberDefinition @'
+[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint process);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(System.IntPtr window, System.Text.StringBuilder name, int max);
+'@
 
 $config = "$env:APPDATA\DynamicWallpaper"
 $log = "$env:LOCALAPPDATA\DynamicWallpaper\dynamicwallpaper.log"

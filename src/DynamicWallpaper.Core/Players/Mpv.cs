@@ -26,6 +26,7 @@ public static class Mpv
         "--no-terminal",
         "--force-window=yes",
         "--geometry=-9999:0",          // start off screen until it is moved behind the icons
+        "--window-minimized=yes",      // otherwise mpv takes the keyboard focus; the app restores the window itself
         "--no-border",
         "--no-window-dragging",
         "--auto-window-resize=no",

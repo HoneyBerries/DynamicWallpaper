@@ -22,6 +22,7 @@ internal sealed class MpvPlayer(string mpvPath, string file, LibraryItem options
             Window = FindWindowTitled(pipe);
             if (Window != IntPtr.Zero)
             {
+                Native.ShowWindowAsync(Window, Native.SW_SHOWNOACTIVATE);
                 await Task.Delay(300); // let mpv finish placing its window before we move it
                 return !Disposed;
             }

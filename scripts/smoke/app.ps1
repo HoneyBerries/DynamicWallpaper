@@ -1,14 +1,22 @@
 # Live changes, single instance, commands, clean-up and the playlist.
 
-# 8. A change saved by the settings program applies at once, without taking the keyboard focus.
+# 8. A change saved by the settings program applies at once, without taking the keyboard focus
+# from the window being typed in.
 Start-Sleep 3
-$attached = LogCount 'Desktop: attached'
-$focus = [Smoke.User32]::GetForegroundWindow()
-Configure $second 'System'
-$reload = [System.Threading.EventWaitHandle]::OpenExisting('DynamicWallpaper.Reload'); $reload.Set() | Out-Null; $reload.Dispose()
-Check (WaitLog 'Desktop: attached' $attached) "a saved change applies live"
-Start-Sleep 3; Shot "8-after-change"
-Check ([Smoke.User32]::GetForegroundWindow() -eq $focus) "starting a wallpaper leaves the keyboard focus alone"
+$typing = New-Object System.Windows.Forms.Form -Property @{ Text = 'Typing'; Width = 300; Height = 200 }
+$typing.Show(); $typing.Activate(); Pump 1000
+foreach ($next in @{ File = $second; Kind = 'video' }, @{ File = $web; Kind = 'web page' }) {
+    $attached = LogCount 'Desktop: attached'
+    $focus = [Smoke.User32]::GetForegroundWindow()
+    Configure $next.File 'System'
+    $reload = [System.Threading.EventWaitHandle]::OpenExisting('DynamicWallpaper.Reload'); $reload.Set() | Out-Null; $reload.Dispose()
+    Check (WaitLog 'Desktop: attached' $attached 40) "a saved change applies live ($($next.Kind))"
+    Pump 3000; Shot "8-after-change-$($next.Kind -replace ' ', '-')"
+    $after = [Smoke.User32]::GetForegroundWindow()
+    Note "  focus before: $(Describe $focus), after: $(Describe $after)"
+    Check ($after -eq $focus) "starting a $($next.Kind) leaves the keyboard focus alone"
+}
+$typing.Close(); $typing.Dispose()
 
 # 9. Running the program again opens the settings of the running copy.
 Start-Process "$App\DynamicWallpaper.exe"

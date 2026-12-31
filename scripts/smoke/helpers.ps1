@@ -40,6 +40,14 @@ function WaitLog($pattern, $before, $seconds = 20) {
     }
     return $false
 }
+# Says which window has the keyboard, for the results.
+function Describe($window) {
+    $process = 0
+    [Smoke.User32]::GetWindowThreadProcessId($window, [ref]$process) | Out-Null
+    $class = New-Object System.Text.StringBuilder 256
+    [Smoke.User32]::GetClassName($window, $class, 256) | Out-Null
+    "$window $class ($((Get-Process -Id $process -ErrorAction SilentlyContinue).ProcessName))"
+}
 # Waits while keeping any window made by this script responsive.
 function Pump($milliseconds) {
     $end = (Get-Date).AddMilliseconds($milliseconds)
