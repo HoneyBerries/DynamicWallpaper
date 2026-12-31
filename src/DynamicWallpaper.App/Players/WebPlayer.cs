@@ -8,23 +8,11 @@ namespace DynamicWallpaper.App.Players;
 /// </summary>
 internal sealed class WebPlayer(string source, string monitor, bool silent, bool scripts, bool internet, LibraryItem? media = null) : Player
 {
-    // Names of browser profiles held by live players.
-    static readonly HashSet<string> ProfilesInUse = new();
     string? profile;
-
-    // Players sharing a profile share a browser process, and closing one would then take down the other.
-    // So each live player gets its own, even while the old and new wallpaper of a monitor overlap.
-    string TakeProfile()
-    {
-        var name = new string(monitor.Where(char.IsLetterOrDigit).ToArray());
-        var candidate = name;
-        for (int n = 2; !ProfilesInUse.Add(candidate); n++) candidate = name + "-" + n;
-        return profile = candidate;
-    }
 
     protected override void Released()
     {
-        if (profile is not null) ProfilesInUse.Remove(profile);
+        if (profile is not null) WebProfiles.Release(profile);
         profile = null;
     }
 
@@ -37,15 +25,16 @@ internal sealed class WebPlayer(string source, string monitor, bool silent, bool
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
         };
-        var name = TakeProfile();
+        var name = profile = WebProfiles.Take(monitor, source, media is not null);
         if (media is null) info.ArgumentList.Add(source);
         else
         {
             var page = Path.Combine(AppPaths.DataFolder, "pages", name + ".html");
             Directory.CreateDirectory(Path.GetDirectoryName(page)!);
-            await File.WriteAllTextAsync(page, MediaPage.Build(source, media));
+            await File.WriteAllTextAsync(page, MediaPage.Build(source, media, silent));
             info.ArgumentList.Add(page);
             info.ArgumentList.Add("--media");
+            if (!silent) info.ArgumentList.Add("--sound");
         }
         info.ArgumentList.Add("--profile=" + name);
         info.ArgumentList.Add("--thumbnail=" + AppPaths.ThumbnailFile(source));

@@ -135,7 +135,8 @@ internal sealed class WallpaperEngine : IDisposable
     {
         var slot = new Slot { Spec = spec };
         if (slots.FirstOrDefault(s => s.Spec.Monitor == spec.Monitor) is not { } old) return slot;
-        if (old.Ready)
+        // While one is still fading in over another, hand on the one underneath, which is fully visible.
+        if (old.Ready && old.Previous is null)
         {
             slot.Previous = old.Player;
             old.Player = null;
@@ -162,9 +163,11 @@ internal sealed class WallpaperEngine : IDisposable
         var item = settings.ItemFor(source);
         var bounds = screen.Bounds.ToRectI();
         // Only the options that affect this kind of wallpaper, so that others do not restart it.
+        // Without mpv, sound is only on or off and the speed is fixed.
+        bool mpv = Mpv.Find(AppContext.BaseDirectory) is not null;
         return WallpaperSource.Classify(source) == WallpaperKind.Video
-            ? new PlayerSpec(screen.DeviceName, source, bounds, item.Volume,
-                item.Speed, item.Fit, item.Brightness, item.Contrast, item.Saturation, false, false)
+            ? new PlayerSpec(screen.DeviceName, source, bounds, mpv ? item.Volume : item.Volume > 0 ? 100 : 0,
+                mpv ? item.Speed : 1, item.Fit, item.Brightness, item.Contrast, item.Saturation, false, false)
             : new PlayerSpec(screen.DeviceName, source, bounds, item.Volume > 0 ? 100 : 0,
                 1, FitMode.Fill, 0, 0, 0, settings.AllowWebScripts, settings.AllowWebInternet);
     }
@@ -296,7 +299,6 @@ internal sealed class WallpaperEngine : IDisposable
 
     static void Drop(Slot slot, bool countFailure)
     {
-        DropPrevious(slot);
         slot.Player?.Dispose();
         slot.Player = null;
         slot.Ready = false;
@@ -304,6 +306,8 @@ internal sealed class WallpaperEngine : IDisposable
         slot.Paused = false;
         slot.Failures = countFailure ? slot.Failures + 1 : 0;
         if (slot.Failures == 0) slot.Warned = false;
+        // The old wallpaper stays through a passing failure, but not for a new one that will not start.
+        if (slot.Failures >= 3) DropPrevious(slot);
         var wait = slot.Failures < 3 ? TimeSpan.FromSeconds(2) : slot.Failures < 6 ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(5);
         slot.RetryAfter = DateTime.UtcNow + wait;
     }

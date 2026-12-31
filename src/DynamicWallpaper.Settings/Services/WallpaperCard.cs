@@ -43,7 +43,10 @@ public sealed class WallpaperCard(LibraryItem item) : INotifyPropertyChanged
     {
         if (WallpaperSource.Classify(Item.Source) == WallpaperKind.Video && await LoadExplorerThumbnail()) return;
         var saved = AppPaths.ThumbnailFile(Item.Source);
-        if (File.Exists(saved)) Thumbnail = new BitmapImage(new Uri(saved));
+        // A web page may also come with its own "preview.png".
+        if (!File.Exists(saved) && WallpaperSource.Classify(Item.Source) == WallpaperKind.WebPage)
+            saved = Path.Combine(Path.GetDirectoryName(Item.Source) ?? "", "preview.png");
+        if (File.Exists(saved)) Thumbnail = new BitmapImage(new Uri(Path.GetFullPath(saved)));
     }
 
     async Task<bool> LoadExplorerThumbnail()

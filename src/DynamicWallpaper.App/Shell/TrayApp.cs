@@ -41,6 +41,7 @@ internal sealed class TrayApp : ApplicationContext
         openWait = Listen(open, () => ui.Post(_ => ShowSettings(), null));
 
         RepairStartupEntry();
+        WebProfiles.Prune(AppSettings.Load(AppPaths.SettingsFile));
         Load();
         if (showSettings) ShowSettings();
         if (showMenu) tray.ShowMenu();

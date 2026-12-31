@@ -9,6 +9,6 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         string? Value(string name) => args.FirstOrDefault(a => a.StartsWith(name))?[name.Length..];
         Application.Run(new PlayerForm(args[0], Value("--profile=") ?? "default", Value("--thumbnail="),
-            media: args.Contains("--media"), args.Contains("--mute"), args.Contains("--scripts"), args.Contains("--internet")));
+            media: args.Contains("--media"), sound: args.Contains("--sound"), args.Contains("--mute"), args.Contains("--scripts"), args.Contains("--internet")));
     }
 }

@@ -18,6 +18,7 @@ internal abstract class Player : IDisposable
 
     protected Process? Launch(ProcessStartInfo info)
     {
+        if (Disposed) return null; // closed while we were still getting ready
         process = Process.Start(info);
         if (process is not null) JobObject.Add(process);
         return process;
@@ -32,15 +33,17 @@ internal abstract class Player : IDisposable
     public void Dispose()
     {
         Disposed = true;
-        if (process is null) return;
-        try
+        if (process is not null)
         {
-            if (!process.HasExited) process.Kill(true);
-            process.WaitForExit(2000);
+            try
+            {
+                if (!process.HasExited) process.Kill(true);
+                process.WaitForExit(2000);
+            }
+            catch (Exception e) when (e is InvalidOperationException or Win32Exception or AggregateException) { }
+            process.Dispose();
+            process = null;
         }
-        catch (Exception e) when (e is InvalidOperationException or Win32Exception or AggregateException) { }
-        process.Dispose();
-        process = null;
         Released();
     }
 }

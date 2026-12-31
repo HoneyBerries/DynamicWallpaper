@@ -11,11 +11,15 @@ internal sealed class PlayerForm : Form
 {
     // Each folder gets its own made-up host name, so wallpapers cannot read each other's storage.
     string localHost = "wallpaper.dynamicwallpaper.example";
-    bool muted, paused, failed;
+    bool muted, paused, failed, reported;
+    string? mediaError;
+    // A silent video is paused and resumed by the browser itself when hidden and shown. Anything else
+    // is put to sleep, and a video with sound does not wake from that, so its page is loaded again.
+    bool sleeps = true, reloads;
 
     readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Black };
 
-    public PlayerForm(string source, string profile, string? thumbnail, bool media, bool mute, bool scripts, bool internet)
+    public PlayerForm(string source, string profile, string? thumbnail, bool media, bool sound, bool mute, bool scripts, bool internet)
     {
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
@@ -28,9 +32,12 @@ internal sealed class PlayerForm : Form
         {
             try
             {
+                sleeps = !media || sound;
+                reloads = media && sound;
                 await Start(source, profile, media, mute, scripts, internet);
                 Console.Out.WriteLine($"HWND {Handle.ToInt64()}");
                 Console.Out.Flush();
+                reported = true;
                 _ = ListenAsync();
                 if (thumbnail is not null) await SaveThumbnail(thumbnail);
             }
@@ -111,8 +118,17 @@ internal sealed class PlayerForm : Form
             {
                 if (!e.Uri.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
             };
+            // Without scripts the page cannot say that a video does not play, but the browser can.
+            web.GetDevToolsProtocolEventReceiver("Media.playerErrorsRaised").DevToolsProtocolEventReceived += (_, e) =>
+            {
+                mediaError ??= e.ParameterObjectAsJson.ReplaceLineEndings(" ");
+                if (reported) Close();
+            };
+            await web.CallDevToolsProtocolMethodAsync("Media.enable", "{}");
             web.Navigate(new Uri(Path.GetFullPath(source)).AbsoluteUri);
             await FirstPaint(loaded.Task);
+            await Task.Delay(500); // decoding errors arrive a little after the page has loaded
+            if (mediaError is not null) throw new InvalidOperationException("This video cannot be played without mpv: " + mediaError);
             return;
         }
 
@@ -169,7 +185,8 @@ internal sealed class PlayerForm : Form
             using var full = Image.FromStream(picture);
             using var small = new Bitmap(full, 320, Math.Max(1, 320 * full.Height / full.Width));
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            small.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            small.Save(path + ".tmp", System.Drawing.Imaging.ImageFormat.Png);
+            File.Move(path + ".tmp", path, true); // never leave half a picture behind
         }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or ArgumentException
             or InvalidOperationException or IOException or UnauthorizedAccessException
@@ -219,6 +236,7 @@ internal sealed class PlayerForm : Form
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or ArgumentException or InvalidOperationException) { }
 
         view.Visible = false;
+        if (!sleeps) return;
         try { await view.CoreWebView2.TrySuspendAsync(); }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException) { }
     }
@@ -228,7 +246,19 @@ internal sealed class PlayerForm : Form
         if (!paused) return;
         paused = false;
         view.CoreWebView2.Resume();
-        view.Visible = true;
         view.CoreWebView2.IsMuted = muted;
+        if (!reloads)
+        {
+            view.Visible = true;
+            return;
+        }
+        // The still picture stays up until the page is ready again.
+        void Show(object? sender, CoreWebView2NavigationCompletedEventArgs e)
+        {
+            view.CoreWebView2.NavigationCompleted -= Show;
+            if (!paused) view.Visible = true;
+        }
+        view.CoreWebView2.NavigationCompleted += Show;
+        view.CoreWebView2.Reload();
     }
 }

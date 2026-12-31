@@ -17,7 +17,7 @@ public static class MediaPage
         return Videos.Contains(extension) || Pictures.Contains(extension);
     }
 
-    public static string Build(string file, LibraryItem options)
+    public static string Build(string file, LibraryItem options, bool silent)
     {
         var fit = options.Fit switch { FitMode.Fit => "contain", FitMode.Stretch => "fill", _ => "cover" };
         var filter = string.Create(CultureInfo.InvariantCulture,
@@ -27,7 +27,7 @@ public static class MediaPage
         var url = FileUrl(file);
         var element = Pictures.Contains(Path.GetExtension(file).ToLowerInvariant())
             ? $"""<img src="{url}" alt="">"""
-            : $"""<video src="{url}" autoplay loop playsinline disablepictureinpicture></video>""";
+            : $"""<video src="{url}" autoplay loop playsinline disablepictureinpicture{(silent ? " muted" : "")}></video>""";
         return $$"""
             <!doctype html>
             <meta charset="utf-8">

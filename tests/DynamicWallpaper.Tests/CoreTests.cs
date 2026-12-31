@@ -178,11 +178,13 @@ public class MediaPageTests
         CultureInfo.CurrentCulture = new CultureInfo("de-DE");
         try
         {
-            var video = MediaPage.Build(@"C:\v\a.mp4", new LibraryItem { Brightness = 25, Fit = FitMode.Fit });
+            var video = MediaPage.Build(@"C:\v\a.mp4", new LibraryItem { Brightness = 25, Fit = FitMode.Fit }, silent: true);
+            Assert.Contains(" muted>", video);
+            Assert.DoesNotContain(" muted>", MediaPage.Build(@"C:\v\a.mp4", new LibraryItem(), silent: false));
             Assert.Contains("<video", video);
             Assert.Contains("brightness(1.25) contrast(1) saturate(1)", video);
             Assert.Contains("object-fit: contain", video);
-            var picture = MediaPage.Build(@"C:\v\a.gif", new LibraryItem());
+            var picture = MediaPage.Build(@"C:\v\a.gif", new LibraryItem(), silent: true);
             Assert.Contains("<img", picture);
             Assert.Contains("filter: none", picture);
             Assert.DoesNotContain("<script", video + picture);

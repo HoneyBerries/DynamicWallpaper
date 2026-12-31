@@ -93,7 +93,10 @@ $media = Join-Path (Split-Path $Out) "media"
 New-Item -ItemType Directory -Force $media | Out-Null
 ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -t 5 -pix_fmt yuv420p "$media\bars.mp4"
 ffmpeg -y -loglevel error -f lavfi -i mandelbrot=size=1280x720:rate=30 -t 5 -pix_fmt yuv420p "$media\fractal.mp4"
-$video = "$media\bars.mp4"; $second = "$media\fractal.mp4"; $web = "$App\samples\drift.html"
+$video = "$media\bars.mp4"; $second = "$media\fractal.mp4"; $web = "$App\samples\Drift\Drift.html"
+# A clip with a sound track, and one in a format only mpv can play.
+ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 -t 30 -pix_fmt yuv420p -shortest "$media\tone.mp4"
+ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30 -t 3 -c:v mpeg4 "$media\oldcodec.mp4"
 New-Item -ItemType Directory -Force $config | Out-Null
 
 function Configure($source, $theme, $extra) {
@@ -113,20 +116,31 @@ function StartApp {
     Start-Sleep 4
 }
 
-# 2a. Without mpv, the web player plays the video itself.
-Configure $video 'System'; StartApp; Desktop; Shot "2a-video-without-mpv"
-Check ((Changes 2) -gt 5) "the video is moving without mpv"
-$paused = LogCount 'Pausing .*paused by you'; $resumed = LogCount 'Resuming'
-[System.Windows.Forms.SendKeys]::SendWait('^%+p')
-Check (WaitLog 'Pausing .*paused by you' $paused 8) "pauses the video without mpv"
-Start-Sleep 3; Shot "2a-paused-without-mpv"
-Check (@(Sample | Sort-Object -Unique).Count -gt 5) "a paused video keeps its picture"
-Check ((Changes 2) -eq 0) "a paused video stands still"
-[System.Windows.Forms.SendKeys]::SendWait('^%+p')
-Check (WaitLog 'Resuming' $resumed 8) "resumes the video without mpv"
-Start-Sleep 2
-Check ((Changes 2) -gt 5) "moving again without mpv"
-Usage
+# 2a. Without mpv, the web player plays the video itself. Silent and audible videos pause differently.
+foreach ($case in @{ File = $video; Volume = 0; Name = 'silent' }, @{ File = "$media\tone.mp4"; Volume = 40; Name = 'audible' }) {
+    $name = $case.Name
+    Configure $case.File 'System' @{ Library = @(@{ Source = $case.File; Name = 'Clip'; Volume = $case.Volume }) }
+    StartApp; Desktop; Shot "2a-$name-without-mpv"
+    Check ((Changes 2) -gt 5) "without mpv, the $name video is moving"
+    $paused = LogCount 'Pausing .*paused by you'; $resumed = LogCount 'Resuming'
+    [System.Windows.Forms.SendKeys]::SendWait('^%+p')
+    Check (WaitLog 'Pausing .*paused by you' $paused 8) "without mpv, the $name video pauses"
+    Start-Sleep 3; Shot "2a-$name-paused"
+    Check (@(Sample | Sort-Object -Unique).Count -gt 5) "without mpv, the paused $name video keeps its picture"
+    Check ((Changes 2) -eq 0) "without mpv, the paused $name video stands still"
+    $used = CpuUse msedgewebview2 3
+    Check ($used -lt 1) "without mpv, the paused $name video uses little CPU ($used s in 3 s)"
+    [System.Windows.Forms.SendKeys]::SendWait('^%+p')
+    Check (WaitLog 'Resuming' $resumed 8) "without mpv, the $name video resumes"
+    Start-Sleep 4; Shot "2a-$name-resumed"
+    Check ((Changes 2) -gt 5) "without mpv, the $name video moves again"
+    Usage
+    StopAll
+}
+$failed = LogCount 'Web player failed'
+Configure "$media\oldcodec.mp4" 'System'
+Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--background"
+Check (WaitLog 'Web player failed' $failed 40) "without mpv, a format it cannot play is reported"
 StopAll
 
 # The rest is done with mpv installed.
