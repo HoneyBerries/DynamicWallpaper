@@ -13,8 +13,9 @@ internal sealed class TrayApp : ApplicationContext
     readonly EventWaitHandle reload = new(false, EventResetMode.AutoReset, AppPaths.ReloadEvent);
     readonly EventWaitHandle open = new(false, EventResetMode.AutoReset, AppPaths.OpenEvent);
     readonly RegisteredWaitHandle reloadWait, openWait;
+    AppSettings? current;
 
-    public TrayApp(bool showSettings)
+    public TrayApp(bool showSettings, bool showMenu = false)
     {
         tray = new TrayIcon(ShowSettings, engine, ExitThread);
         engine.Problem += message =>
@@ -41,6 +42,7 @@ internal sealed class TrayApp : ApplicationContext
 
         Load();
         if (showSettings) ShowSettings();
+        if (showMenu) tray.ShowMenu();
     }
 
     static RegisteredWaitHandle Listen(EventWaitHandle handle, Action action) =>
@@ -48,7 +50,7 @@ internal sealed class TrayApp : ApplicationContext
 
     void Load()
     {
-        var settings = AppSettings.Load(AppPaths.SettingsFile);
+        var settings = current = AppSettings.Load(AppPaths.SettingsFile, current);
         Application.SetColorMode(Program.ColorModeFor(settings.Theme));
         tray.Update(settings);
         hotkeys.Enabled = settings.Hotkeys;

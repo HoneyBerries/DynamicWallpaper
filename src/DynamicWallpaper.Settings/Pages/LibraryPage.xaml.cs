@@ -32,6 +32,8 @@ public sealed partial class LibraryPage : Page
         Gallery.ItemsSource = cards;
         Empty.Visibility = cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         loading = false;
+
+        if (cards.Count > 0 && Environment.GetCommandLineArgs().Contains("--select")) Loaded += (_, _) => Gallery.SelectedIndex = 0;
     }
 
     string Monitor => ((Target)Monitors.SelectedItem).Key;

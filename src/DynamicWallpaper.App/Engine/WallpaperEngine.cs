@@ -9,6 +9,7 @@ internal sealed class WallpaperEngine : IDisposable
         public IPlayer? Player;
         public bool Starting, Ready, Paused;
         public int Failures;
+        public bool? SentMute;
         public DateTime RetryAfter, StartedAt;
     }
 
@@ -20,7 +21,7 @@ internal sealed class WallpaperEngine : IDisposable
     AppSettings settings = new();
     string? playlistCurrent;
     DateTime nextChange;
-    bool disposed, muted, manuallyPaused;
+    bool disposed, applied, muted, manuallyPaused;
 
     public event Action<string>? Problem;
 
@@ -41,25 +42,41 @@ internal sealed class WallpaperEngine : IDisposable
         set
         {
             muted = value;
-            foreach (var slot in slots.Where(s => s.Ready)) slot.Player!.SetMuted(IsMuted(slot));
+            SendMute();
         }
     }
 
-    // The same file on several monitors must not play its sound several times.
-    bool IsMuted(Slot slot) => muted || slots.FindIndex(s => s.Spec.Source == slot.Spec.Source) != slots.IndexOf(slot);
+    // The same file on several monitors must play its sound only once, on the first monitor that is playing it.
+    void SendMute()
+    {
+        foreach (var slot in slots.Where(s => s.Ready))
+        {
+            var owner = slots.FirstOrDefault(s => s.Spec.Source == slot.Spec.Source && s.Ready && !s.Paused);
+            bool mute = muted || (owner is not null && owner != slot);
+            if (slot.SentMute == mute) continue;
+            slot.SentMute = mute;
+            slot.Player!.SetMuted(mute);
+        }
+    }
 
     /// <summary>Uses new settings, restarting only the players that are affected.</summary>
     public void Apply(AppSettings newSettings)
     {
+        // A mute made from the tray or keyboard stays until the "mute all" setting itself changes.
+        if (!applied || newSettings.MuteAll != settings.MuteAll) muted = newSettings.MuteAll;
+        var previous = settings.Playlist;
+        var shown = playlistCurrent;
         settings = newSettings;
-        muted = settings.MuteAll;
         var playlist = settings.Playlist;
         if (!playlist.Enabled || playlist.Items.Count == 0) playlistCurrent = null;
         else if (playlistCurrent is null || !playlist.Items.Contains(playlistCurrent, StringComparer.OrdinalIgnoreCase))
         {
             playlistCurrent = PlaylistRotation.Next(playlist.Items, null, playlist.Shuffle, random);
         }
-        nextChange = DateTime.UtcNow.AddMinutes(playlist.IntervalMinutes);
+        // Saving an unrelated setting must not restart the countdown.
+        if (!applied || playlist.Enabled != previous.Enabled || playlist.IntervalMinutes != previous.IntervalMinutes || playlistCurrent != shown)
+            nextChange = DateTime.UtcNow.AddMinutes(playlist.IntervalMinutes);
+        applied = true;
         Reconcile();
     }
 
@@ -92,7 +109,7 @@ internal sealed class WallpaperEngine : IDisposable
         foreach (var slot in ordered) slot.Failures = 0;
         slots.Clear();
         slots.AddRange(ordered);
-        foreach (var slot in slots.Where(s => s.Ready)) slot.Player!.SetMuted(IsMuted(slot));
+        SendMute();
 
         if (slots.Count == 0)
         {
@@ -110,9 +127,13 @@ internal sealed class WallpaperEngine : IDisposable
         var source = settings.SourceFor(screen.DeviceName, playlistCurrent);
         if (source is null) return null;
         var item = settings.ItemFor(source);
-        return new PlayerSpec(screen.DeviceName, source, ToRect(screen.Bounds), item.Volume,
-            item.Speed, item.Fit, item.Brightness, item.Contrast, item.Saturation,
-            settings.AllowWebScripts, settings.AllowWebInternet);
+        var bounds = ToRect(screen.Bounds);
+        // Only the options that affect this kind of wallpaper, so that others do not restart it.
+        return WallpaperSource.Classify(source) == WallpaperKind.Video
+            ? new PlayerSpec(screen.DeviceName, source, bounds, item.Volume,
+                item.Speed, item.Fit, item.Brightness, item.Contrast, item.Saturation, false, false)
+            : new PlayerSpec(screen.DeviceName, source, bounds, item.Volume > 0 ? 100 : 0,
+                1, FitMode.Fill, 0, 0, 0, settings.AllowWebScripts, settings.AllowWebInternet);
     }
 
     void Tick()
@@ -174,6 +195,8 @@ internal sealed class WallpaperEngine : IDisposable
             }
         }
 
+        SendMute();
+
         // The playlist waits while nobody can see it.
         if (settings.Playlist.Enabled && !allPaused && DateTime.UtcNow >= nextChange) NextWallpaper();
     }
@@ -204,7 +227,7 @@ internal sealed class WallpaperEngine : IDisposable
             slot.Paused = false;
             slot.StartedAt = DateTime.UtcNow;
             slot.Ready = true;
-            if (IsMuted(slot)) player.SetMuted(true);
+            SendMute();
         }
         catch (Exception e)
         {
@@ -222,6 +245,8 @@ internal sealed class WallpaperEngine : IDisposable
         slot.Player?.Dispose();
         slot.Player = null;
         slot.Ready = false;
+        slot.SentMute = null;
+        slot.Paused = false;
         slot.Failures = countFailure ? slot.Failures + 1 : 0;
         slot.RetryAfter = DateTime.UtcNow.AddSeconds(2);
     }

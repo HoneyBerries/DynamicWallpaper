@@ -88,7 +88,7 @@ internal sealed class MpvPlayer(string mpvPath, string file, LibraryItem options
             if (!process.HasExited) process.Kill(true);
             process.WaitForExit(2000);
         }
-        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { }
         process.Dispose();
         process = null;
     }

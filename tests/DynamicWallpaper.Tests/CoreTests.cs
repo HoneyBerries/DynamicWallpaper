@@ -141,6 +141,18 @@ public class SettingsTests
 public class MpvTests
 {
     [Fact]
+    public void NumbersUseAPlainMinusSignInEveryLanguage()
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new("sv-SE");
+            Assert.Contains("--brightness=-20", Mpv.Arguments("a.mp4", "p", new LibraryItem { Brightness = -20 }, 0, false));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+    }
+
+    [Fact]
     public void FileNameCannotBecomeAnOption()
     {
         var args = Mpv.Arguments("--script=evil.lua.mp4", "p", new LibraryItem { Speed = 1.5 }, 500, false).ToList();

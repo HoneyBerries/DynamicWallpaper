@@ -3,7 +3,7 @@ namespace DynamicWallpaper.App.Diagnostics;
 internal static class Log
 {
     public static readonly string Folder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dynamic Wallpaper");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicWallpaper");
     public static readonly string FilePath = Path.Combine(Folder, "dynamicwallpaper.log");
     static readonly object Gate = new();
 

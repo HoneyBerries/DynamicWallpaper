@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace DynamicWallpaper.Core;
 
@@ -77,33 +78,64 @@ public sealed class AppSettings
         Library.RemoveAll(i => i is null || string.IsNullOrWhiteSpace(i.Source));
         foreach (var item in Library) item.Normalize();
         Playlist.Items.RemoveAll(string.IsNullOrWhiteSpace);
+        Playlist.Items = Playlist.Items.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         Playlist.IntervalMinutes = Math.Clamp(Playlist.IntervalMinutes, 1, 24 * 60);
-        Pause.Apps.RemoveAll(r => r is null || string.IsNullOrWhiteSpace(r.Process));
+        Pause.Apps.RemoveAll(r => r is null || r.Process is null || AppRules.Clean(r.Process).Length == 0);
         Pause.CoverThreshold = double.IsFinite(Pause.CoverThreshold) ? Math.Clamp(Pause.CoverThreshold, 0.5, 1) : 0.95;
     }
 
-    public static AppSettings Load(string path)
+    /// <summary>
+    /// Reads the settings. A damaged file is set aside and defaults are used. If the file exists but
+    /// cannot be read, the result is <paramref name="fallback"/> so that nothing is lost.
+    /// </summary>
+    public static AppSettings Load(string path, AppSettings? fallback = null)
     {
         try
         {
             if (!File.Exists(path)) return new();
-            var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new();
+            var text = Retry(() =>
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream);
+                return reader.ReadToEnd();
+            });
+            var settings = JsonSerializer.Deserialize<AppSettings>(text) ?? new();
             settings.Normalize();
             return settings;
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
             // Keep the unreadable file so the user can recover it, then start fresh.
-            try { File.Copy(path, path + ".bad", true); } catch (IOException) { }
+            try { File.Copy(path, path + ".bad", true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             return new();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return fallback ?? new() { ReadFailed = true };
         }
     }
 
+    /// <summary>True when the file could not be read; saving would overwrite the user's real settings.</summary>
+    [JsonIgnore]
+    public bool ReadFailed { get; private set; }
+
     public void Save(string path)
     {
+        if (ReadFailed) throw new IOException("The settings file could not be read, so it was not overwritten.");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var temp = path + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
-        File.Move(temp, path, true);
+        Retry(() => { File.Move(temp, path, true); return true; });
+    }
+
+    // The other program may be reading or writing the file at this very moment.
+    static T Retry<T>(Func<T> action)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try { return action(); }
+            catch (Exception e) when (attempt < 5 && e is IOException or UnauthorizedAccessException) { Thread.Sleep(50 * attempt); }
+        }
     }
 }

@@ -13,7 +13,7 @@
             <ToggleSwitch x:Name="TrayIcon" Header="Show the icon near the clock" Toggled="Changed" />
             <TextBlock Text="With the icon hidden, run Dynamic Wallpaper again to open this window." Style="{StaticResource Hint}" />
             <ToggleSwitch x:Name="Hotkeys" Header="Keyboard shortcuts" Toggled="Changed" />
-            <TextBlock Text="Ctrl+Alt+P pause, Ctrl+Alt+M mute, Ctrl+Alt+N next wallpaper" Style="{StaticResource Hint}" />
+            <TextBlock Text="Ctrl+Alt+Shift+P pause, Ctrl+Alt+Shift+M mute, Ctrl+Alt+Shift+N next wallpaper" Style="{StaticResource Hint}" />
             <ToggleSwitch x:Name="Mute" Header="Mute all wallpapers" Toggled="Changed" />
 
             <TextBlock Text="Web wallpapers" Style="{StaticResource SectionTitle}" />

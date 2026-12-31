@@ -22,7 +22,7 @@ internal sealed class WebPlayer(string source, string monitor, bool silent, bool
         info.ArgumentList.Add(source);
         // One browser profile per monitor, so closing one player cannot take down another.
         info.ArgumentList.Add("--profile=" + new string(monitor.Where(char.IsLetterOrDigit).ToArray()));
-        if (silent) info.ArgumentList.Add("--mute");
+        info.ArgumentList.Add("--mute"); // unmuted later by SetMuted if this monitor should play sound
         if (scripts) info.ArgumentList.Add("--scripts");
         if (internet) info.ArgumentList.Add("--internet");
         process = Process.Start(info);
@@ -60,7 +60,7 @@ internal sealed class WebPlayer(string source, string monitor, bool silent, bool
             if (!process.HasExited) process.Kill(true);
             process.WaitForExit(2000);
         }
-        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { }
         process.Dispose();
         process = null;
     }

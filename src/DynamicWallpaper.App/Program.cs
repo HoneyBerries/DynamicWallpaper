@@ -25,7 +25,7 @@ internal static class Program
                   string.Join(", ", Screen.AllScreens.Select(s => s.Bounds.ToString())));
 
         if (args.Contains("--test")) DesktopTest.Run();
-        else Application.Run(new TrayApp(showSettings: !args.Contains("--background")));
+        else Application.Run(new TrayApp(!args.Contains("--background"), args.Contains("--show-menu")));
     }
 
     public static SystemColorMode ColorModeFor(string theme) => theme switch

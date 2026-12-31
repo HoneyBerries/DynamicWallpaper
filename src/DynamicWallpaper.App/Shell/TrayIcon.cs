@@ -12,9 +12,9 @@ internal sealed class TrayIcon : IDisposable
         var open = menu.Items.Add("Open Dynamic Wallpaper", null, (_, _) => openSettings());
         open.Font = new Font(open.Font, FontStyle.Bold);
         menu.Items.Add(new ToolStripSeparator());
-        pause = new ToolStripMenuItem("Pause", null, (_, _) => engine.ManuallyPaused = !engine.ManuallyPaused) { ShortcutKeyDisplayString = "Ctrl+Alt+P" };
-        mute = new ToolStripMenuItem("Mute", null, (_, _) => engine.Muted = !engine.Muted) { ShortcutKeyDisplayString = "Ctrl+Alt+M" };
-        next = new ToolStripMenuItem("Next wallpaper", null, (_, _) => engine.NextWallpaper()) { ShortcutKeyDisplayString = "Ctrl+Alt+N" };
+        pause = new ToolStripMenuItem("Pause", null, (_, _) => engine.ManuallyPaused = !engine.ManuallyPaused) { ShortcutKeyDisplayString = "Ctrl+Alt+Shift+P" };
+        mute = new ToolStripMenuItem("Mute", null, (_, _) => engine.Muted = !engine.Muted) { ShortcutKeyDisplayString = "Ctrl+Alt+Shift+M" };
+        next = new ToolStripMenuItem("Next wallpaper", null, (_, _) => engine.NextWallpaper()) { ShortcutKeyDisplayString = "Ctrl+Alt+Shift+N" };
         menu.Items.AddRange([pause, mute, next]);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Restart wallpapers", null, (_, _) => engine.Restart());
@@ -34,6 +34,8 @@ internal sealed class TrayIcon : IDisposable
         };
         icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) openSettings(); };
     }
+
+    public void ShowMenu() => icon.ContextMenuStrip!.Show(new Point(300, 300));
 
     public void Update(AppSettings settings)
     {

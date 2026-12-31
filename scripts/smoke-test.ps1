@@ -14,7 +14,8 @@ function Shot($name) {
     $bitmap.Save("$Out\$name.png")
     $g.Dispose(); $bitmap.Dispose()
 }
-function Desktop { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3 }
+# Escape closes the Start menu if Windows opened it.
+function Desktop { [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3 }
 function StopAll { Get-Process DynamicWallpaper*, mpv, notepad -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
 function Note($text) { Write-Host $text; Add-Content "$Out\results.txt" $text }
 
@@ -65,11 +66,13 @@ if (Select-String -Path "$env:LOCALAPPDATA\DynamicWallpaper\dynamicwallpaper.log
 foreach ($theme in 'Light', 'Dark') {
     Configure $video $theme @{ Pause = @{ Apps = @(@{ Process = 'game' }) }; Playlist = @{ Items = @($video) } }
     foreach ($page in 'library', 'playlist', 'performance', 'general') {
-        $p = Start-Process "$App\settings\DynamicWallpaper.Settings.exe" -ArgumentList "--page $page" -PassThru
-        Start-Sleep 12; Shot "4-$($theme.ToLower())-$page"
+        $p = Start-Process "$App\settings\DynamicWallpaper.Settings.exe" -ArgumentList "--page $page --select" -PassThru
+        Start-Sleep 12; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; Shot "4-$($theme.ToLower())-$page"
         if ($p.HasExited) { Note "FAILED: settings page $page ($theme) closed by itself" }
         $p | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
     }
+    Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--background --show-menu"
+    Start-Sleep 6; Shot "6-$($theme.ToLower())-tray-menu"
     StopAll
 }
 
