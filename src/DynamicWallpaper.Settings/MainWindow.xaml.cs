@@ -13,6 +13,7 @@ public sealed partial class MainWindow : Window
 
     readonly IntPtr hwnd;
     readonly Microsoft.UI.Dispatching.DispatcherQueueTimer fileWatch;
+    bool stale;
 
     public MainWindow()
     {
@@ -36,7 +37,11 @@ public sealed partial class MainWindow : Window
         fileWatch.Interval = TimeSpan.FromMilliseconds(500);
         fileWatch.Tick += (_, _) =>
         {
-            if (SettingsStore.ReloadIfChangedElsewhere() && Pages.Content is { } page) Pages.Navigate(page.GetType());
+            stale |= SettingsStore.ReloadIfChangedElsewhere();
+            // Not while something is being chosen for the page, or the answer would go to a page no longer shown.
+            if (!stale || Pages.Content is not { } page || page is LibraryPage { Choosing: true }) return;
+            stale = false;
+            Pages.Navigate(page.GetType());
         };
         fileWatch.Start();
 

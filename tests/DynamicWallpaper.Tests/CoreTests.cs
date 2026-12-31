@@ -356,3 +356,20 @@ public class NightTests
         Directory.Delete(Path.GetDirectoryName(path)!, true);
     }
 }
+
+public class UpdateTests
+{
+    [Fact]
+    public void AnUpdateChangesWhatIsOnDisk()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory().FullName, "settings.json");
+        new AppSettings { MuteAll = true }.Save(path);
+
+        AppSettings.Update(path, s => s.SetWallpaper(AppSettings.AllMonitors, "a.mp4"));
+
+        var loaded = AppSettings.Load(path);
+        Assert.True(loaded.MuteAll);
+        Assert.Equal("a.mp4", loaded.SourceFor("one"));
+        Directory.Delete(Path.GetDirectoryName(path)!, true);
+    }
+}

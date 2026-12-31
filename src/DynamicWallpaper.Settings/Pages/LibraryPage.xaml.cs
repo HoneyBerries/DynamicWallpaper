@@ -38,6 +38,9 @@ public sealed partial class LibraryPage : Page
         if (cards.Count > 0 && Environment.GetCommandLineArgs().Contains("--select")) Loaded += (_, _) => Gallery.SelectedIndex = 0;
     }
 
+    /// <summary>True while a file picker or dialog of this page is open.</summary>
+    public bool Choosing { get; private set; }
+
     string Monitor => ((Target)Monitors.SelectedItem).Key;
     WallpaperCard? Selected => Gallery.SelectedItem as WallpaperCard;
 
@@ -59,7 +62,7 @@ public sealed partial class LibraryPage : Page
             if (WallpaperSource.Classify(source) == WallpaperKind.Unknown) continue;
             bool known = Settings.Find(source) is not null;
             var item = Settings.Add(source);
-            last = known ? cards.FirstOrDefault(c => c.Item == item) : AddCard(item);
+            last = known ? cards.FirstOrDefault(c => c.Item.Source == item.Source) : AddCard(item);
         }
         if (last is null)
         {
@@ -74,6 +77,7 @@ public sealed partial class LibraryPage : Page
     // Reports a failure in the window instead of only in the log. A null result means the user cancelled.
     async void AddFrom(Func<Task<IReadOnlyList<string>?>> choose)
     {
+        Choosing = true;
         try
         {
             if (await choose() is { } sources) Add(sources);
@@ -83,6 +87,7 @@ public sealed partial class LibraryPage : Page
             Log.Write(e.ToString());
             App.MainWindow?.ShowError("Could not add from there: " + e.Message);
         }
+        finally { Choosing = false; }
     }
 
     void AddFiles(object sender, RoutedEventArgs e) => AddFrom(Pickers.WallpaperFiles);
@@ -103,7 +108,12 @@ public sealed partial class LibraryPage : Page
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        Choosing = true;
+        try
+        {
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        }
+        finally { Choosing = false; }
         var text = address.Text.Trim();
         if (text.Length == 0) return;
         if (!text.Contains("://")) text = "https://" + text;

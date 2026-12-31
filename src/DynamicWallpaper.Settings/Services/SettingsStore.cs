@@ -40,8 +40,7 @@ internal static class SettingsStore
         delay?.Stop();
         try
         {
-            Current.Save(AppPaths.SettingsFile);
-            seen = Stamp();
+            seen = Current.Save(AppPaths.SettingsFile);
             if (EventWaitHandle.TryOpenExisting(AppPaths.ReloadEvent, out var reload))
                 using (reload) reload.Set();
             else if (File.Exists(TrayApp))
@@ -60,9 +59,11 @@ internal static class SettingsStore
     /// </summary>
     public static bool ReloadIfChangedElsewhere()
     {
-        if (delay?.IsRunning == true || Stamp() == seen) return false;
-        seen = Stamp();
-        Current = AppSettings.Load(AppPaths.SettingsFile, Current);
+        var stamp = Stamp();
+        if (delay?.IsRunning == true || stamp == seen) return false;
+        var loaded = AppSettings.Load(AppPaths.SettingsFile, Current);
+        if (loaded == Current) return false; // could not be read just now, so try again
+        (seen, Current) = (stamp, loaded);
         return true;
     }
 

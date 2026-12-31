@@ -47,19 +47,21 @@ Start-Sleep 5
 Check (-not (Get-Process DynamicWallpaper, mpv -ErrorAction SilentlyContinue)) "--quit closes the app and its player"
 StopAll
 
-# 12. At night another wallpaper shows, and the day one returns.
-$now = Get-Date
-$night = @{ Enabled = $true; Source = $second; From = $now.AddHours(-1).ToString('HH:mm:ss'); Until = $now.AddHours(1).ToString('HH:mm:ss') }
-Configure $web 'System' @{ Night = $night }
+# 12. At night another wallpaper shows. The app watches the clock: nothing tells it the night has ended.
+function At($seconds) { (Get-Date).AddSeconds($seconds).ToString('HH:mm:ss') }
+Configure $web 'System' @{ Night = @{ Enabled = $true; Source = $second; From = At -3600; Until = At 45 } }
 StartApp
 Check ([bool](Get-Process mpv -ErrorAction SilentlyContinue)) "the night wallpaper shows at night"
-$night.Until = $now.AddMinutes(-30).ToString('HH:mm:ss')
 $attached = LogCount 'Desktop: attached'
-Configure $web 'System' @{ Night = $night }
-$reload = [System.Threading.EventWaitHandle]::OpenExisting('DynamicWallpaper.Reload'); $reload.Set() | Out-Null; $reload.Dispose()
-Check (WaitLog 'Desktop: attached' $attached 40) "the day wallpaper returns after the night"
+Check (WaitLog 'Desktop: attached' $attached 90) "the day wallpaper returns when the night ends"
 Start-Sleep 3
 Check (-not (Get-Process mpv -ErrorAction SilentlyContinue)) "the night wallpaper is closed in the day"
+StopAll
+# With nothing to show by day, the clock is still watched.
+$attached = LogCount 'Desktop: attached'
+Configure $web 'System' @{ Night = @{ Enabled = $true; Source = $second; From = At 30; Until = At 3600 }; Monitors = @{} }
+Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--background"
+Check (WaitLog 'Desktop: attached' $attached 90) "the night wallpaper starts by itself"
 StopAll
 
 # 13. The playlist moves on.

@@ -160,7 +160,17 @@ public sealed class AppSettings
     [JsonIgnore]
     public bool ReadFailed { get; private set; }
 
-    public void Save(string path)
+    /// <summary>Reads, changes and saves in one turn, so that nothing the other program saves in between is lost.</summary>
+    public static void Update(string path, Action<AppSettings> change, AppSettings? fallback = null)
+    {
+        using var gate = new FileGate();
+        var settings = Load(path, fallback);
+        change(settings);
+        settings.Save(path);
+    }
+
+    /// <summary>Writes the file and returns the time stamped on what was written.</summary>
+    public DateTime Save(string path)
     {
         if (ReadFailed) throw new IOException("The settings file could not be read, so it was not overwritten.");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
@@ -178,24 +188,31 @@ public sealed class AppSettings
             else File.Move(temp, path);
             return true;
         });
+        return File.GetLastWriteTimeUtc(path);
     }
 
     // The tray app and the settings program take turns with the file.
     sealed class FileGate : IDisposable
     {
-        readonly Mutex mutex = new(false, "DynamicWallpaper.SettingsFile");
+        readonly Mutex? mutex;
         readonly bool held;
 
         public FileGate()
         {
-            try { held = mutex.WaitOne(3000); }
+            try
+            {
+                mutex = new Mutex(false, "DynamicWallpaper.SettingsFile");
+                held = mutex.WaitOne(3000);
+            }
             catch (AbandonedMutexException) { held = true; } // the other program died while holding it
+            // For example when the other program runs as administrator. Better to go without turns than to fail.
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException) { }
         }
 
         public void Dispose()
         {
-            if (held) mutex.ReleaseMutex();
-            mutex.Dispose();
+            if (held) mutex!.ReleaseMutex();
+            mutex?.Dispose();
         }
     }
 

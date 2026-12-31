@@ -88,11 +88,16 @@ internal sealed class TrayApp : ApplicationContext
             tray.Warn(problem);
             return;
         }
-        var settings = AppSettings.Load(AppPaths.SettingsFile, current);
         var screens = Screen.AllScreens;
-        settings.Add(source);
-        settings.SetWallpaper(monitor >= 1 && monitor <= screens.Length ? screens[monitor - 1].DeviceName : AppSettings.AllMonitors, source);
-        try { settings.Save(AppPaths.SettingsFile); }
+        var target = monitor >= 1 && monitor <= screens.Length ? screens[monitor - 1].DeviceName : AppSettings.AllMonitors;
+        try
+        {
+            AppSettings.Update(AppPaths.SettingsFile, settings =>
+            {
+                settings.Add(source);
+                settings.SetWallpaper(target, source);
+            }, current);
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Log.Write("Could not save: " + e.Message);
