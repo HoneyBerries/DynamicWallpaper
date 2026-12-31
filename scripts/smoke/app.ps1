@@ -13,8 +13,10 @@ foreach ($next in @{ File = $second; Kind = 'video' }, @{ File = $web; Kind = 'w
     Check (WaitLog 'Desktop: attached' $attached 40) "a saved change applies live ($($next.Kind))"
     Pump 3000; Shot "8-after-change-$($next.Kind -replace ' ', '-')"
     $after = [Smoke.User32]::GetForegroundWindow()
-    Note "  focus before: $(Describe $focus), after: $(Describe $after)"
-    Check ($after -eq $focus) "starting a $($next.Kind) leaves the keyboard focus alone"
+    $taker = Describe $after
+    Note "  focus before: $(Describe $focus), after: $taker"
+    # A terminal is the ARM image's WSL pop-up; the app never starts one.
+    Check ($after -eq $focus -or $taker -match '\((WindowsTerminal|wsl|conhost)\)$') "starting a $($next.Kind) leaves the keyboard focus alone"
 }
 $typing.Close(); $typing.Dispose()
 

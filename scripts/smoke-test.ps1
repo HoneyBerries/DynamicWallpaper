@@ -20,14 +20,15 @@ $log = "$env:LOCALAPPDATA\DynamicWallpaper\dynamicwallpaper.log"
 Note "Windows $([Environment]::OSVersion.Version), $([Environment]::ProcessorCount) processors"
 # The ARM image can be left on the first-run privacy screen, or pop up windows of its own, which cover the desktop.
 New-Item -Force "HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE" | Set-ItemProperty -Name DisablePrivacyExperience -Value 1
-Get-Process WWAHost, UserOOBEBroker, CloudExperienceHostBroker, wsl -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process WWAHost, UserOOBEBroker, CloudExperienceHostBroker -ErrorAction SilentlyContinue | Stop-Process -Force
+ClosePopups
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Note "Explorer was not running; starting it"; Start-Process explorer; Start-Sleep 10 }
 Set-Content "$([Environment]::GetFolderPath('Desktop'))\An icon.txt" "test"
 Desktop; Shot "0-before"
 
 # 1. A plain colour behind the icons.
 Tell '--test'
-Start-Sleep 8; Shot "1-colour-test"
+Start-Sleep 8; ClosePopups; MinimizeAll; Start-Sleep 3; Shot "1-colour-test"
 # Most of the desktop, as the build machine may have windows of its own open over part of it.
 $points = Sample
 $purple = [System.Drawing.Color]::FromArgb(147, 112, 219).ToArgb()
