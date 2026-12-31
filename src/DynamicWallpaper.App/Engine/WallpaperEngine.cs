@@ -8,7 +8,7 @@ internal sealed class WallpaperEngine : IDisposable
         public required PlayerSpec Spec;
         public Player? Player;
         public Player? Previous; // stays on screen until the new player is ready
-        public bool Starting, Ready, Paused;
+        public bool Starting, Ready, Paused, Warned;
         public int Failures;
         public bool? SentMute;
         public DateTime RetryAfter, StartedAt;
@@ -29,6 +29,17 @@ internal sealed class WallpaperEngine : IDisposable
     public WallpaperEngine()
     {
         timer.Tick += (_, _) => Tick();
+        system.Woke += RetryNow;
+    }
+
+    // After sleep or unlock, whatever made a player fail has often passed.
+    void RetryNow()
+    {
+        foreach (var slot in slots)
+        {
+            slot.Failures = 0;
+            slot.RetryAfter = default;
+        }
     }
 
     public bool ManuallyPaused
@@ -105,9 +116,9 @@ internal sealed class WallpaperEngine : IDisposable
         // Keep monitor order, so that the sound stays on the first monitor.
         var ordered = wanted.Select(spec => slots.FirstOrDefault(s => s.Spec == spec) ?? Replacement(spec)).ToList();
         foreach (var slot in slots.Except(ordered).ToList()) Close(slot);
-        foreach (var slot in ordered) slot.Failures = 0;
         slots.Clear();
         slots.AddRange(ordered);
+        RetryNow();
         SendMute();
 
         if (slots.Count == 0)
@@ -188,7 +199,7 @@ internal sealed class WallpaperEngine : IDisposable
                 {
                     Log.Write($"Player on {slot.Spec.Monitor} was lost; restarting");
                     Drop(slot, countFailure: DateTime.UtcNow - slot.StartedAt < TimeSpan.FromMinutes(1));
-                    if (slot.Failures >= 3) Problem?.Invoke($"{Path.GetFileName(slot.Spec.Source)} keeps stopping. See the log for details.");
+                    if (slot.Failures >= 3) Warn(slot, $"{Path.GetFileName(slot.Spec.Source)} keeps stopping. See the log for details.");
                     layer = DesktopLayer.FindLayer();
                     if (layer is null) return;
                     continue;
@@ -212,7 +223,7 @@ internal sealed class WallpaperEngine : IDisposable
                     player.SetPaused(slot.Paused);
                 }
             }
-            else if (!stop && !slot.Starting && slot.Failures < 3 && DateTime.UtcNow >= slot.RetryAfter)
+            else if (!stop && !slot.Starting && DateTime.UtcNow >= slot.RetryAfter)
             {
                 _ = StartAsync(slot);
             }
@@ -233,9 +244,10 @@ internal sealed class WallpaperEngine : IDisposable
             (player, var problem) = PlayerFactory.Create(slot.Spec);
             if (player is null)
             {
-                DropPrevious(slot);
-                slot.Failures = 3;
-                Problem?.Invoke(problem!);
+                // Not permanent: the drive may still be connecting, or mpv may be added.
+                slot.Failures = Math.Max(slot.Failures, 2);
+                Drop(slot, countFailure: true);
+                Warn(slot, problem!);
                 return;
             }
             slot.Player = player;
@@ -246,13 +258,12 @@ internal sealed class WallpaperEngine : IDisposable
             if (!started || layer is null || !DesktopLayer.Attach(player.Window, layer, slot.Spec.Bounds, visible: !fade))
             {
                 Drop(slot, countFailure: true);
-                if (slot.Failures >= 3) Problem?.Invoke($"Could not show {Path.GetFileName(slot.Spec.Source)}. See the log for details.");
+                if (slot.Failures >= 3) Warn(slot, $"Could not show {Path.GetFileName(slot.Spec.Source)}. See the log for details.");
                 return;
             }
             slot.Paused = false;
             slot.StartedAt = DateTime.UtcNow;
-            slot.Ready = true;
-            SendMute();
+            slot.Ready = true; // the next tick pauses it or lets it be heard
             if (slot.Previous is null) return;
             await Task.Delay(200); // give the new player time to paint
             if (fade) await DesktopLayer.FadeIn(player.Window);
@@ -264,9 +275,17 @@ internal sealed class WallpaperEngine : IDisposable
             player?.Dispose();
             if (disposed || !slots.Contains(slot)) return;
             Drop(slot, countFailure: true);
-            Problem?.Invoke("Could not start the wallpaper: " + e.Message);
+            Warn(slot, "Could not start the wallpaper: " + e.Message);
         }
         finally { slot.Starting = false; }
+    }
+
+    // Once per run of failures, not at every retry.
+    void Warn(Slot slot, string message)
+    {
+        if (slot.Warned) return;
+        slot.Warned = true;
+        Problem?.Invoke(message);
     }
 
     static void DropPrevious(Slot slot)
@@ -284,7 +303,9 @@ internal sealed class WallpaperEngine : IDisposable
         slot.SentMute = null;
         slot.Paused = false;
         slot.Failures = countFailure ? slot.Failures + 1 : 0;
-        slot.RetryAfter = DateTime.UtcNow.AddSeconds(2);
+        if (slot.Failures == 0) slot.Warned = false;
+        var wait = slot.Failures < 3 ? TimeSpan.FromSeconds(2) : slot.Failures < 6 ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(5);
+        slot.RetryAfter = DateTime.UtcNow + wait;
     }
 
     void StopAll()

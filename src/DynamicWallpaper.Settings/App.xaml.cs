@@ -26,12 +26,21 @@ public partial class App : Application
         if (!first)
         {
             var existing = Native.FindWindow(null, MainWindow.WindowTitle);
-            Native.ShowWindow(existing, 9); // restore if minimised
+            if (Native.IsIconic(existing)) Native.ShowWindow(existing, 9); // restore, but leave a maximised window alone
             Native.SetForegroundWindow(existing);
             Exit();
             return;
         }
-        MainWindow = new MainWindow();
-        MainWindow.Activate();
+        try
+        {
+            MainWindow = new MainWindow();
+            MainWindow.Activate();
+        }
+        catch (Exception e)
+        {
+            // Without a window the process would linger unseen and stop settings from ever opening again.
+            Log.Write(e.ToString());
+            Environment.Exit(1);
+        }
     }
 }

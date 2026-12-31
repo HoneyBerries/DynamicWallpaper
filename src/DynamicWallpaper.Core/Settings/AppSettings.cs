@@ -44,7 +44,10 @@ public sealed class AppSettings
         foreach (var key in Monitors.Where(p => Same(p.Value, source)).Select(p => p.Key).ToList()) Monitors.Remove(key);
     }
 
-    /// <summary>Choosing for "all monitors" replaces the per-monitor choices and stops the playlist.</summary>
+    /// <summary>
+    /// Choosing for "all monitors" replaces the per-monitor choices and stops the playlist.
+    /// An empty source for one monitor means that monitor shows nothing.
+    /// </summary>
     public void SetWallpaper(string monitor, string source)
     {
         if (monitor == AllMonitors)
@@ -52,14 +55,14 @@ public sealed class AppSettings
             Monitors.Clear();
             Playlist.Enabled = false;
         }
-        if (source.Length == 0) Monitors.Remove(monitor);
+        if (source.Length == 0 && monitor == AllMonitors) Monitors.Remove(monitor);
         else Monitors[monitor] = source;
     }
 
     /// <summary>What a monitor should show. A monitor's own choice beats the playlist, which beats "all monitors".</summary>
     public string? SourceFor(string monitor, string? playlistCurrent = null)
     {
-        if (Monitors.TryGetValue(monitor, out var own) && own.Length > 0) return own;
+        if (Monitors.TryGetValue(monitor, out var own)) return own.Length > 0 ? own : null;
         if (Playlist.Enabled && !string.IsNullOrEmpty(playlistCurrent)) return playlistCurrent;
         return Monitors.TryGetValue(AllMonitors, out var all) && all.Length > 0 ? all : null;
     }
@@ -74,7 +77,7 @@ public sealed class AppSettings
         Playlist.Items ??= new();
         Pause.Apps ??= new();
         Theme = Theme is "Light" or "Dark" ? Theme : "System";
-        foreach (var key in Monitors.Where(p => string.IsNullOrEmpty(p.Value)).Select(p => p.Key).ToList()) Monitors.Remove(key);
+        foreach (var key in Monitors.Where(p => p.Value is null || (p.Key == AllMonitors && p.Value.Length == 0)).Select(p => p.Key).ToList()) Monitors.Remove(key);
         Library.RemoveAll(i => i is null || string.IsNullOrWhiteSpace(i.Source));
         foreach (var item in Library) item.Normalize();
         Playlist.Items.RemoveAll(string.IsNullOrWhiteSpace);
@@ -93,27 +96,36 @@ public sealed class AppSettings
         try
         {
             if (!File.Exists(path)) return new();
-            var text = Retry(() =>
-            {
-                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                using var reader = new StreamReader(stream);
-                return reader.ReadToEnd();
-            });
-            var settings = JsonSerializer.Deserialize<AppSettings>(text) ?? new();
-            settings.Normalize();
-            return settings;
+            return Read(path);
         }
         catch (JsonException)
         {
-            // Keep the unreadable file so the user can recover it, then start fresh.
-            try { File.Copy(path, path + ".bad", true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            // Keep the unreadable file so the user can recover it, then use the copy from before the last save.
+            try
+            {
+                File.Copy(path, path + ".bad", true);
+                if (File.Exists(path + ".bak")) return Read(path + ".bak");
+            }
+            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
             return new();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return fallback ?? new() { ReadFailed = true };
         }
+    }
+
+    static AppSettings Read(string path)
+    {
+        var text = Retry(() =>
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        });
+        var settings = JsonSerializer.Deserialize<AppSettings>(text) ?? new();
+        settings.Normalize();
+        return settings;
     }
 
     /// <summary>True when the file could not be read; saving would overwrite the user's real settings.</summary>
@@ -125,8 +137,18 @@ public sealed class AppSettings
         if (ReadFailed) throw new IOException("The settings file could not be read, so it was not overwritten.");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
-        Retry(() => { File.Move(temp, path, true); return true; });
+        // On the disk before it replaces the old file, so a power cut cannot leave an empty one.
+        using (var stream = File.Create(temp))
+        {
+            JsonSerializer.Serialize(stream, this, new JsonSerializerOptions { WriteIndented = true });
+            stream.Flush(flushToDisk: true);
+        }
+        Retry(() =>
+        {
+            if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
+            else File.Move(temp, path);
+            return true;
+        });
     }
 
     // The other program may be reading or writing the file at this very moment.

@@ -48,6 +48,11 @@ public sealed partial class PlaylistPage : Page
         SettingsStore.Changed();
     }
 
+    public void CommitTyping()
+    {
+        if (double.TryParse(Interval.Text, out var typed)) Interval.Value = Math.Clamp(typed, 1, 1440);
+    }
+
     void ItemClicked(object sender, RoutedEventArgs e)
     {
         var box = (CheckBox)sender;

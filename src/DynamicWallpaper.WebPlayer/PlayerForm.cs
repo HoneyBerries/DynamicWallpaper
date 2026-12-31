@@ -11,7 +11,7 @@ internal sealed class PlayerForm : Form
 {
     // Each folder gets its own made-up host name, so wallpapers cannot read each other's storage.
     string localHost = "wallpaper.dynamicwallpaper.example";
-    bool muted, paused;
+    bool muted, paused, failed;
 
     readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Black };
 
@@ -79,18 +79,27 @@ internal sealed class PlayerForm : Form
         web.NewWindowRequested += (_, e) => e.Handled = true;
         web.DownloadStarting += (_, e) => e.Cancel = true;
         web.LaunchingExternalUriScheme += (_, e) => e.Cancel = true;
+        int unresponsive = 0;
         web.ProcessFailed += (_, e) =>
         {
-            // Other failures recover on their own. For these two the main app starts a fresh player.
+            // After these the main app starts a fresh player. A hung page is reported again and again
+            // for as long as it hangs. Other failures recover on their own.
             if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited
-                or CoreWebView2ProcessFailedKind.RenderProcessExited) Close();
+                or CoreWebView2ProcessFailedKind.RenderProcessExited
+                || (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive && ++unresponsive >= 4)) Close();
         };
         var loaded = new TaskCompletionSource();
-        web.NavigationCompleted += (_, _) => loaded.TrySetResult();
+        web.NavigationCompleted += (_, e) =>
+        {
+            unresponsive = 0;
+            failed = !e.IsSuccess;
+            loaded.TrySetResult();
+        };
 
         if (!local)
         {
-            web.Navigate(url!.AbsoluteUri);
+            RetryWhenOffline(web, url!.AbsoluteUri);
+            web.Navigate(url.AbsoluteUri);
             await FirstPaint(loaded.Task);
             return;
         }
@@ -126,6 +135,20 @@ internal sealed class PlayerForm : Form
         await FirstPaint(loaded.Task);
     }
 
+    // At sign-in the network is often not up yet, and the browser would leave its error page showing.
+    void RetryWhenOffline(CoreWebView2 web, string address)
+    {
+        int failures = 0;
+        web.NavigationCompleted += async (_, e) =>
+        {
+            if (e.IsSuccess) failures = 0;
+            if (e.IsSuccess || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+            await Task.Delay(TimeSpan.FromSeconds(failures++ switch { 0 => 5, 1 => 15, _ => 60 }));
+            while (paused && !IsDisposed) await Task.Delay(1000);
+            if (!IsDisposed) web.Navigate(address);
+        };
+    }
+
     // Do not report ready before there is something on screen to freeze.
     static async Task FirstPaint(Task loaded)
     {
@@ -138,7 +161,7 @@ internal sealed class PlayerForm : Form
     {
         if (File.Exists(path)) return;
         await Task.Delay(3000); // by now the window has its real size and the page has settled
-        if (paused || IsDisposed) return;
+        if (paused || failed || IsDisposed) return;
         try
         {
             using var picture = new MemoryStream();

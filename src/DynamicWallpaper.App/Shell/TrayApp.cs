@@ -40,9 +40,25 @@ internal sealed class TrayApp : ApplicationContext
         reloadWait = Listen(reload, () => ui.Post(_ => Load(), null));
         openWait = Listen(open, () => ui.Post(_ => ShowSettings(), null));
 
+        RepairStartupEntry();
         Load();
         if (showSettings) ShowSettings();
         if (showMenu) tray.ShowMenu();
+    }
+
+    // The app is portable: after it is moved or a new build is unzipped elsewhere, start this copy at sign-in.
+    static void RepairStartupEntry()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(AppPaths.StartupKey, writable: true);
+            var wanted = AppPaths.StartupCommand(Environment.ProcessPath!);
+            if (key?.GetValue(AppPaths.StartupValue) is string current && current != wanted) key.SetValue(AppPaths.StartupValue, wanted);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            Log.Write("Could not update the start-up entry: " + e.Message);
+        }
     }
 
     static RegisteredWaitHandle Listen(EventWaitHandle handle, Action action) =>

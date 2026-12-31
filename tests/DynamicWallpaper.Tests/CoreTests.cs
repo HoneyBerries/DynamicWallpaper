@@ -197,3 +197,33 @@ public class MediaPageTests
         Assert.False(MediaPage.CanShow("a.avi"));
     }
 }
+
+public class RobustnessTests
+{
+    [Fact]
+    public void AMonitorCanBeToldToShowNothing()
+    {
+        var settings = new AppSettings();
+        settings.SetWallpaper(AppSettings.AllMonitors, "a.mp4");
+        settings.SetWallpaper("two", "");
+        settings.Normalize();
+        Assert.Null(settings.SourceFor("two", "playlist.mp4"));
+        Assert.Equal("a.mp4", settings.SourceFor("one"));
+    }
+
+    [Fact]
+    public void ADamagedFileFallsBackToTheSaveBefore()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var path = Path.Combine(folder, "settings.json");
+        var settings = new AppSettings();
+        settings.Add("first.mp4");
+        settings.Save(path);
+        settings.Add("second.mp4");
+        settings.Save(path);
+        File.WriteAllText(path, new string('\0', 40)); // what a power cut can leave behind
+
+        Assert.Equal("first.mp4", Assert.Single(AppSettings.Load(path).Library).Source);
+        Directory.Delete(folder, true);
+    }
+}

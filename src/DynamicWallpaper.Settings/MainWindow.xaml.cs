@@ -25,11 +25,9 @@ public sealed partial class MainWindow : Window
         Root.ActualThemeChanged += (_, _) => ThemeTitleBar();
         ApplyTheme(SettingsStore.Current.Theme);
 
-        SettingsStore.Failed += message =>
-        {
-            Error.Message = message;
-            Error.IsOpen = true;
-        };
+        SettingsStore.Failed += ShowError;
+        // A number still being typed counts, even if the window is closed straight away.
+        AppWindow.Closing += (_, _) => (Pages.Content as PlaylistPage)?.CommitTyping();
         Closed += (_, _) => SettingsStore.FlushPending();
 
         // "--page name" opens a particular page.
@@ -38,6 +36,12 @@ public sealed partial class MainWindow : Window
         var wanted = at >= 0 && at + 1 < args.Length ? args[at + 1] : "library";
         Navigation.SelectedItem = Navigation.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => (string)i.Tag == wanted)
                                   ?? Navigation.MenuItems[0];
+    }
+
+    public void ShowError(string message)
+    {
+        Error.Message = message;
+        Error.IsOpen = true;
     }
 
     /// <summary>"System", "Light" or "Dark".</summary>

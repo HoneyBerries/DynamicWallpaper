@@ -19,12 +19,28 @@ internal sealed class SystemState : IDisposable
 
     public bool Locked { get; private set; }
 
-    public SystemState() => SystemEvents.SessionSwitch += OnSessionSwitch;
+    /// <summary>Raised after unlocking or waking from sleep, on the thread that created this.</summary>
+    public event Action? Woke;
+
+    public SystemState()
+    {
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+        SystemEvents.PowerModeChanged += OnPowerChanged;
+    }
+
+    void OnPowerChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume) Woke?.Invoke();
+    }
 
     void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
     {
         if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect) Locked = true;
-        else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect) Locked = false;
+        else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
+        {
+            Locked = false;
+            Woke?.Invoke();
+        }
     }
 
     public PauseInputs Read(PauseSettings settings, bool manuallyPaused)
@@ -62,5 +78,9 @@ internal sealed class SystemState : IDisposable
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return ""; }
     }
 
-    public void Dispose() => SystemEvents.SessionSwitch -= OnSessionSwitch;
+    public void Dispose()
+    {
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        SystemEvents.PowerModeChanged -= OnPowerChanged;
+    }
 }

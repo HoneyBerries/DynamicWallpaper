@@ -59,15 +59,33 @@ public sealed partial class LibraryPage : Page
             var item = Settings.Add(source);
             last = known ? cards.FirstOrDefault(c => c.Item == item) : AddCard(item);
         }
-        if (last is null) return;
+        if (last is null)
+        {
+            App.MainWindow?.ShowError("Nothing there can be used as a wallpaper. Pick a video, picture, web page or web address.");
+            return;
+        }
         ShowEmptyHint();
         Gallery.SelectedItem = last;
         SettingsStore.Changed();
     }
 
-    async void AddFiles(object sender, RoutedEventArgs e) => Add(await Pickers.WallpaperFiles());
+    // Reports a failure in the window instead of only in the log. A null result means the user cancelled.
+    async void AddFrom(Func<Task<IReadOnlyList<string>?>> choose)
+    {
+        try
+        {
+            if (await choose() is { } sources) Add(sources);
+        }
+        catch (Exception e)
+        {
+            Log.Write(e.ToString());
+            App.MainWindow?.ShowError("Could not add from there: " + e.Message);
+        }
+    }
 
-    async void AddFolder(object sender, RoutedEventArgs e) => Add(await Pickers.WallpaperFolder());
+    void AddFiles(object sender, RoutedEventArgs e) => AddFrom(Pickers.WallpaperFiles);
+
+    void AddFolder(object sender, RoutedEventArgs e) => AddFrom(Pickers.WallpaperFolder);
 
     async void AddWebsite(object sender, RoutedEventArgs e)
     {
@@ -86,7 +104,8 @@ public sealed partial class LibraryPage : Page
         var text = address.Text.Trim();
         if (text.Length == 0) return;
         if (!text.Contains("://")) text = "https://" + text;
-        Add([text]);
+        if (!Uri.TryCreate(text, UriKind.Absolute, out _)) text = ""; // reported by Add
+        Add(new List<string> { text });
     }
 
     void DragOverGallery(object sender, DragEventArgs e)
@@ -94,11 +113,13 @@ public sealed partial class LibraryPage : Page
         if (e.DataView.Contains(StandardDataFormats.StorageItems)) e.AcceptedOperation = DataPackageOperation.Link;
     }
 
-    async void DropOnGallery(object sender, DragEventArgs e)
+    void DropOnGallery(object sender, DragEventArgs e)
     {
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
-        var items = await e.DataView.GetStorageItemsAsync();
-        Add(items.Select(i => i.Path));
+        var data = e.DataView;
+        AddFrom(async () => (await data.GetStorageItemsAsync())
+            .SelectMany(i => Directory.Exists(i.Path) ? Pickers.InFolder(i.Path) : new[] { i.Path })
+            .ToList());
     }
 
     void MonitorChanged(object sender, SelectionChangedEventArgs e)
@@ -147,7 +168,8 @@ public sealed partial class LibraryPage : Page
 
     void NameChanged(object sender, TextChangedEventArgs e)
     {
-        if (loading || Selected is not { } card || ItemName.Text.Trim().Length == 0) return;
+        // Raised late, also for text set by code, so only a real change counts.
+        if (loading || Selected is not { } card || ItemName.Text.Trim().Length == 0 || ItemName.Text.Trim() == card.Item.Name) return;
         card.Item.Name = ItemName.Text.Trim();
         card.Renamed();
         SettingsStore.Changed();

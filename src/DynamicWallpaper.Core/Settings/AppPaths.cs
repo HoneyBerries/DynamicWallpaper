@@ -20,6 +20,11 @@ public static class AppPaths
         return Path.Combine(DataFolder, "thumbnails", Convert.ToHexString(hash, 0, 8) + ".png");
     }
 
+    /// <summary>The registry key and value that start the tray app at sign-in.</summary>
+    public const string StartupKey = @"Software\Microsoft\Windows\CurrentVersion\Run", StartupValue = "DynamicWallpaper";
+
+    public static string StartupCommand(string trayExe) => $"\"{trayExe}\" --background";
+
     public static string SettingsFile => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicWallpaper", "settings.json");
 }
