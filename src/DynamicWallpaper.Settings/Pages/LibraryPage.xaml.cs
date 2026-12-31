@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using DynamicWallpaper.Core;
 using DynamicWallpaper.Settings.Services;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Windows.ApplicationModel.DataTransfer;
@@ -90,6 +91,7 @@ public sealed partial class LibraryPage : Page
     async void AddWebsite(object sender, RoutedEventArgs e)
     {
         var address = new TextBox { PlaceholderText = "https://" };
+        AutomationProperties.SetName(address, "Web address");
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,

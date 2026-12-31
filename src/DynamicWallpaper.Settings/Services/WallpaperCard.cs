@@ -15,6 +15,9 @@ public sealed class WallpaperCard(LibraryItem item) : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public LibraryItem Item { get; } = item;
+
+    // Screen readers announce a tile by this.
+    public override string ToString() => Item.Name;
     public string Name => Item.Name;
 
     public string Kind => WallpaperSource.Classify(Item.Source) switch

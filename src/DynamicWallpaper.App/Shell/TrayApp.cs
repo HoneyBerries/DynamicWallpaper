@@ -11,11 +11,11 @@ internal sealed class TrayApp : ApplicationContext
     readonly ShellWatcher watcher;
     readonly System.Windows.Forms.Timer rebuild = new() { Interval = 2000 };
     readonly EventWaitHandle reload = new(false, EventResetMode.AutoReset, AppPaths.ReloadEvent);
-    readonly EventWaitHandle open = new(false, EventResetMode.AutoReset, AppPaths.OpenEvent);
-    readonly RegisteredWaitHandle reloadWait, openWait;
+    readonly RegisteredWaitHandle reloadWait;
+    readonly CommandPipe commands;
     AppSettings? current;
 
-    public TrayApp(bool showSettings, bool showMenu = false)
+    public TrayApp(bool showSettings, bool showMenu, AppCommand? command)
     {
         tray = new TrayIcon(ShowSettings, engine, ExitThread);
         engine.Problem += message =>
@@ -37,33 +37,68 @@ internal sealed class TrayApp : ApplicationContext
 
         // These signals come from other processes; come back to this thread to act on them.
         var ui = SynchronizationContext.Current!;
-        reloadWait = Listen(reload, () => ui.Post(_ => Load(), null));
-        openWait = Listen(open, () => ui.Post(_ => ShowSettings(), null));
+        reloadWait = ThreadPool.RegisterWaitForSingleObject(reload, (_, _) => ui.Post(_ => Load(), null), null, Timeout.Infinite, false);
 
-        RepairStartupEntry();
-        WebProfiles.Prune(AppSettings.Load(AppPaths.SettingsFile));
+        Prepare();
         Load();
+        commands = new CommandPipe(received => ui.Post(_ => Run(received), null));
+        if (command is not null) Run(command);
         if (showSettings) ShowSettings();
         if (showMenu) tray.ShowMenu();
     }
 
-    // The app is portable: after it is moved or a new build is unzipped elsewhere, start this copy at sign-in.
-    static void RepairStartupEntry()
+    // Things to put right before the first wallpaper starts.
+    static void Prepare()
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(AppPaths.StartupKey, writable: true);
-            var wanted = AppPaths.StartupCommand(Environment.ProcessPath!);
-            if (key?.GetValue(AppPaths.StartupValue) is string current && current != wanted) key.SetValue(AppPaths.StartupValue, wanted);
+            AppSettings.CreateIfMissing(AppPaths.SettingsFile, Path.Combine(AppContext.BaseDirectory, "samples"));
+            ShellIntegration.PointAt(Environment.ProcessPath!);
+            WebProfiles.Prune(AppSettings.Load(AppPaths.SettingsFile));
         }
-        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            Log.Write("Could not update the start-up entry: " + e.Message);
+            Log.Write("Preparing failed: " + e.Message);
         }
     }
 
-    static RegisteredWaitHandle Listen(EventWaitHandle handle, Action action) =>
-        ThreadPool.RegisterWaitForSingleObject(handle, (_, _) => action(), null, Timeout.Infinite, false);
+    void Run(AppCommand command)
+    {
+        switch (command.Kind)
+        {
+            case CommandKind.Open: ShowSettings(); break;
+            case CommandKind.Set: SetWallpaper(command.Source!, command.Monitor); break;
+            case CommandKind.Pause: engine.ManuallyPaused = true; break;
+            case CommandKind.Resume: engine.ManuallyPaused = false; break;
+            case CommandKind.TogglePause: engine.ManuallyPaused = !engine.ManuallyPaused; break;
+            case CommandKind.Mute: engine.Muted = true; break;
+            case CommandKind.Unmute: engine.Muted = false; break;
+            case CommandKind.Next: engine.NextWallpaper(); break;
+            case CommandKind.Quit: ExitThread(); break;
+        }
+    }
+
+    // From "--set" and File Explorer's right-click menu.
+    void SetWallpaper(string source, int monitor)
+    {
+        if (WallpaperSource.Classify(source) == WallpaperKind.Unknown)
+        {
+            tray.Warn("This cannot be used as a wallpaper: " + source);
+            return;
+        }
+        var settings = AppSettings.Load(AppPaths.SettingsFile, current);
+        var screens = Screen.AllScreens;
+        settings.Add(source);
+        settings.SetWallpaper(monitor >= 1 && monitor <= screens.Length ? screens[monitor - 1].DeviceName : AppSettings.AllMonitors, source);
+        try { settings.Save(AppPaths.SettingsFile); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write("Could not save: " + e.Message);
+            tray.Warn("Could not save the new wallpaper.");
+            return;
+        }
+        Load();
+    }
 
     void Load()
     {
@@ -96,10 +131,9 @@ internal sealed class TrayApp : ApplicationContext
     protected override void ExitThreadCore()
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        commands.Dispose();
         reloadWait.Unregister(null);
-        openWait.Unregister(null);
         reload.Dispose();
-        open.Dispose();
         rebuild.Dispose();
         watcher.Dispose();
         hotkeys.Dispose();

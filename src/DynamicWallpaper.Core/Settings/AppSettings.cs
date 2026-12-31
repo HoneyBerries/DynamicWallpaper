@@ -128,6 +128,17 @@ public sealed class AppSettings
         return settings;
     }
 
+    /// <summary>Writes the first settings file, with the sample wallpapers already in the library.</summary>
+    public static void CreateIfMissing(string path, string samplesFolder)
+    {
+        if (File.Exists(path)) return;
+        var settings = new AppSettings();
+        if (Directory.Exists(samplesFolder))
+            foreach (var page in Directory.EnumerateFiles(samplesFolder, "*.html", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase))
+                settings.Add(page);
+        settings.Save(path);
+    }
+
     /// <summary>True when the file could not be read; saving would overwrite the user's real settings.</summary>
     [JsonIgnore]
     public bool ReadFailed { get; private set; }

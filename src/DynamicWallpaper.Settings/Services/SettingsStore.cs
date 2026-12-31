@@ -9,7 +9,10 @@ internal static class SettingsStore
 {
     static DispatcherQueueTimer? delay;
 
-    public static AppSettings Current { get; } = AppSettings.Load(AppPaths.SettingsFile);
+    public static AppSettings Current { get; private set; } = AppSettings.Load(AppPaths.SettingsFile);
+
+    static DateTime seen = Stamp();
+    static DateTime Stamp() => File.GetLastWriteTimeUtc(AppPaths.SettingsFile);
 
     /// <summary>Raised with a message when saving fails.</summary>
     public static event Action<string>? Failed;
@@ -38,6 +41,7 @@ internal static class SettingsStore
         try
         {
             Current.Save(AppPaths.SettingsFile);
+            seen = Stamp();
             if (EventWaitHandle.TryOpenExisting(AppPaths.ReloadEvent, out var reload))
                 using (reload) reload.Set();
             else if (File.Exists(TrayApp))
@@ -48,6 +52,18 @@ internal static class SettingsStore
             Log.Write(e.ToString());
             Failed?.Invoke("Could not save your changes: " + e.Message);
         }
+    }
+
+    /// <summary>
+    /// Reads the file again if the tray app changed it (the right-click menu or the command line), so that
+    /// the next save here does not undo that. Returns true when the pages need to be shown afresh.
+    /// </summary>
+    public static bool ReloadIfChangedElsewhere()
+    {
+        if (delay?.IsRunning == true || Stamp() == seen) return false;
+        seen = Stamp();
+        Current = AppSettings.Load(AppPaths.SettingsFile, Current);
+        return true;
     }
 
     /// <summary>Saves now only if a change is still waiting for its pause.</summary>

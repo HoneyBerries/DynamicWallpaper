@@ -229,3 +229,34 @@ public class RobustnessTests
         Directory.Delete(folder, true);
     }
 }
+
+public class CommandTests
+{
+    [Fact]
+    public void CommandsAreRead()
+    {
+        Assert.Null(AppCommand.Parse(["--background"]));
+        Assert.Null(AppCommand.Parse(["--set"]));
+        Assert.Equal(new AppCommand(CommandKind.TogglePause), AppCommand.Parse(["--toggle"]));
+        var set = AppCommand.Parse(["--monitor", "2", "--set", "clip.mp4"]);
+        Assert.Equal(new AppCommand(CommandKind.Set, Path.GetFullPath("clip.mp4"), 2), set);
+        Assert.Equal("https://example.com", AppCommand.Parse(["--set", "https://example.com"])!.Source);
+    }
+
+    [Fact]
+    public void TheFirstSettingsHoldTheSamples()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        Directory.CreateDirectory(Path.Combine(folder, "samples", "Waves"));
+        File.WriteAllText(Path.Combine(folder, "samples", "Waves", "Waves.html"), "");
+        var path = Path.Combine(folder, "settings.json");
+
+        AppSettings.CreateIfMissing(path, Path.Combine(folder, "samples"));
+        Assert.Equal("Waves", Assert.Single(AppSettings.Load(path).Library).Name);
+
+        File.WriteAllText(path, "{}");
+        AppSettings.CreateIfMissing(path, Path.Combine(folder, "samples"));
+        Assert.Empty(AppSettings.Load(path).Library);
+        Directory.Delete(folder, true);
+    }
+}

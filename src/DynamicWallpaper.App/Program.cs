@@ -12,20 +12,28 @@ internal static class Program
         Application.ThreadException += (_, e) => Log.Write("Error: " + e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write("Fatal: " + e.ExceptionObject);
 
+        // The desktop test runs by itself, whether or not the app is running.
+        if (args.Contains("--test"))
+        {
+            DesktopTest.Run();
+            return;
+        }
+
+        var command = AppCommand.Parse(args);
         using var single = new Mutex(true, "DynamicWallpaper.SingleInstance", out bool first);
         if (!first)
         {
-            // Ask the running copy to show its settings. This also works when its tray icon is hidden.
-            if (EventWaitHandle.TryOpenExisting(AppPaths.OpenEvent, out var open))
-                using (open) open.Set();
+            // With no command, ask the running copy to show its settings. This also works when its tray icon is hidden.
+            if (command is not null) CommandPipe.Send(command);
+            else if (!args.Contains("--background")) CommandPipe.Send(new(CommandKind.Open));
             return;
         }
+        if (command?.Kind == CommandKind.Quit) return;
 
         Log.Write($"Started on Windows {Environment.OSVersion.Version}; monitors: " +
                   string.Join(", ", Screen.AllScreens.Select(s => s.Bounds.ToString())));
 
-        if (args.Contains("--test")) DesktopTest.Run();
-        else Application.Run(new TrayApp(!args.Contains("--background"), args.Contains("--show-menu")));
+        Application.Run(new TrayApp(!args.Contains("--background") && command is null, args.Contains("--show-menu"), command));
     }
 
     public static SystemColorMode ColorModeFor(string theme) => theme switch

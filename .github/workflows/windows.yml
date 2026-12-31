@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer push makes the run for an older one pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-2025
@@ -42,7 +47,7 @@ jobs:
           name: DynamicWallpaper
           path: app
       - run: ./scripts/smoke-test.ps1 -App app -Out shots
-        timeout-minutes: 20
+        timeout-minutes: 25
       - uses: actions/upload-artifact@v5
         if: always()
         with:

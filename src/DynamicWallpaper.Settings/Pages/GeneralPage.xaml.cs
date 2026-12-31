@@ -15,7 +15,8 @@ public sealed partial class GeneralPage : Page
     {
         InitializeComponent();
         Theme.SelectedIndex = Settings.Theme switch { "Light" => 1, "Dark" => 2, _ => 0 };
-        StartWithWindows.IsOn = Startup.Enabled;
+        StartWithWindows.IsOn = ShellIntegration.StartsWithWindows;
+        ExplorerMenu.IsOn = ShellIntegration.HasExplorerMenu;
         TrayIcon.IsOn = Settings.ShowTrayIcon;
         Hotkeys.IsOn = Settings.Hotkeys;
         Mute.IsOn = Settings.MuteAll;
@@ -32,13 +33,23 @@ public sealed partial class GeneralPage : Page
         SettingsStore.Changed();
     }
 
-    void StartupToggled(object sender, RoutedEventArgs e)
+    void StartupToggled(object sender, RoutedEventArgs e) =>
+        SetIntegration(StartWithWindows, ShellIntegration.SetStartWithWindows, () => ShellIntegration.StartsWithWindows);
+
+    void ExplorerMenuToggled(object sender, RoutedEventArgs e) =>
+        SetIntegration(ExplorerMenu, ShellIntegration.SetExplorerMenu, () => ShellIntegration.HasExplorerMenu);
+
+    void SetIntegration(ToggleSwitch toggle, Action<bool, string> set, Func<bool> actual)
     {
         if (loading) return;
-        try { Startup.Enabled = StartWithWindows.IsOn; }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException) { Log.Write(ex.ToString()); }
+        try { set(toggle.IsOn, SettingsStore.TrayApp); }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            Log.Write(e.ToString());
+            App.MainWindow?.ShowError("Windows did not allow that change: " + e.Message);
+        }
         loading = true;
-        StartWithWindows.IsOn = Startup.Enabled; // show what actually happened
+        toggle.IsOn = actual(); // show what actually happened
         loading = false;
     }
 

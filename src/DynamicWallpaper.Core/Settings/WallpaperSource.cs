@@ -7,6 +7,8 @@ public static class WallpaperSource
     public static readonly string[] VideoExtensions =
         [".mp4", ".mkv", ".webm", ".mov", ".avi", ".wmv", ".m4v", ".gif", ".png", ".jpg", ".jpeg", ".bmp", ".webp"];
 
+    public static readonly string[] PageExtensions = [".html", ".htm"];
+
     /// <summary>A web page can read its whole folder, so broad folders are refused.</summary>
     public static bool HasOwnFolder(string page)
     {
@@ -30,7 +32,7 @@ public static class WallpaperSource
         if (Uri.TryCreate(source, UriKind.Absolute, out var uri) && (uri.Scheme == "http" || uri.Scheme == "https"))
             return WallpaperKind.WebUrl;
         var ext = Path.GetExtension(source).ToLowerInvariant();
-        if (ext is ".html" or ".htm") return WallpaperKind.WebPage;
+        if (PageExtensions.Contains(ext)) return WallpaperKind.WebPage;
         return VideoExtensions.Contains(ext) ? WallpaperKind.Video : WallpaperKind.Unknown;
     }
 }

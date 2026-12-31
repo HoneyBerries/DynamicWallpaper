@@ -10,6 +10,8 @@
                 <ComboBoxItem Content="Dark" Tag="Dark" />
             </ComboBox>
             <ToggleSwitch x:Name="StartWithWindows" Header="Start with Windows" Toggled="StartupToggled" />
+            <ToggleSwitch x:Name="ExplorerMenu" Header="Add &quot;Set as Dynamic Wallpaper&quot; to the right-click menu of videos and pictures" Toggled="ExplorerMenuToggled" />
+            <TextBlock Text="On Windows 11 it is under &quot;Show more options&quot;." Style="{StaticResource Hint}" />
             <ToggleSwitch x:Name="TrayIcon" Header="Show the icon near the clock" Toggled="Changed" />
             <TextBlock Text="With the icon hidden, run Dynamic Wallpaper again to open this window." Style="{StaticResource Hint}" />
             <ToggleSwitch x:Name="Hotkeys" Header="Keyboard shortcuts" Toggled="Changed" />

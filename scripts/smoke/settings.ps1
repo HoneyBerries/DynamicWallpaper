@@ -1,0 +1,86 @@
+# The settings window: how every page looks, then using it the way a person would.
+
+# 13. Every settings page in both themes, and the tray menu.
+foreach ($theme in 'Light', 'Dark') {
+    Configure $video $theme @{ Pause = @{ Apps = @(@{ Process = 'game' }) }; Playlist = @{ Items = @($video) } }
+    foreach ($page in 'library', 'playlist', 'performance', 'general') {
+        $p = Start-Process "$App\settings\DynamicWallpaper.Settings.exe" -ArgumentList "--page $page --select" -PassThru
+        Start-Sleep 12; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; Shot "4-$($theme.ToLower())-$page"
+        Check (-not $p.HasExited) "settings page $page ($theme) stays open"
+        $p | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+    }
+    Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--background --show-menu"
+    Start-Sleep 6; Shot "6-$($theme.ToLower())-tray-menu"
+    StopAll
+}
+
+# 14. From nothing, like a first install.
+Remove-Item "$config\settings.json*" -Force -ErrorAction SilentlyContinue
+Start-Process "$App\DynamicWallpaper.exe"
+$window = SettingsWindow
+Check ($null -ne $window) "the first start opens the settings window"
+Start-Sleep 6; Shot "9-first-run"
+Check (@((ReadSettings).Library.Source -match 'Waves\.html').Count -eq 1) "the samples are in the library on first start"
+
+$attached = LogCount 'Desktop: attached'
+Choose (Element $window 'Waves' 'ListItem')
+Press (Element $window 'Set as wallpaper' 'Button')
+Check (WaitLog 'Desktop: attached' $attached 40) "'Set as wallpaper' shows the chosen sample"
+Desktop; Start-Sleep 3; Shot "9-sample-wallpaper"
+Check ((Changes 4) -gt 5) "the sample is animating"
+
+$window = OpenSettings
+Choose (Element $window 'Waves' 'ListItem')
+Press (Element $window 'Stop showing on this monitor' 'Button')
+Start-Sleep 5
+Check (-not (Get-Process DynamicWallpaper.WebPlayer -ErrorAction SilentlyContinue)) "'Stop showing' removes the wallpaper"
+
+Press (Element $window 'Add website' 'Button')
+Start-Sleep 1
+TypeInto (Element $window 'Web address' 'Edit') 'example.com'
+Press (Element $window 'Add' 'Button')
+Check (@((ReadSettings).Library.Source) -contains 'https://example.com') "a website can be added"
+
+Choose (Element $window 'Playlist' 'ListItem')
+Flip (Element $window 'Aurora' 'CheckBox')
+Flip (Element $window 'Waves' 'CheckBox')
+Flip (Element $window 'Play a playlist')
+Start-Sleep 2
+Check (@((ReadSettings).Playlist.Items).Count -eq 2 -and (ReadSettings).Playlist.Enabled) "a playlist can be made"
+Flip (Element $window 'Play a playlist')
+
+Choose (Element $window 'Performance' 'ListItem')
+TypeInto (Element $window 'Program name' 'Edit') 'mspaint.exe'
+Press (Element $window 'Add' 'Button')
+Start-Sleep 2; Shot "9-app-rule"
+Check (@((ReadSettings).Pause.Apps.Process) -contains 'mspaint') "an app rule can be added"
+
+Choose (Element $window 'General' 'ListItem')
+foreach ($theme in 'Dark', 'Light') {
+    Expand (Element $window 'Theme' 'ComboBox')
+    Choose (Element $window $theme 'ListItem')
+    Start-Sleep 2; Shot "9-switched-to-$($theme.ToLower())"
+    Check ((ReadSettings).Theme -eq $theme) "switching to the $theme theme works"
+}
+
+Flip (Element $window 'Start with Windows')
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+Check ((Get-ItemProperty $run).DynamicWallpaper -eq "`"$App\DynamicWallpaper.exe`" --background") "'Start with Windows' registers this copy"
+Flip (Element $window 'Start with Windows')
+Check ($null -eq (Get-ItemProperty $run).DynamicWallpaper) "'Start with Windows' can be turned off"
+
+$entry = 'HKCU:\Software\Classes\SystemFileAssociations\.mp4\shell\DynamicWallpaper'
+$menu = 'Add "Set as Dynamic Wallpaper" to the right-click menu of videos and pictures'
+Flip (Element $window $menu)
+$line = if (Test-Path "$entry\command") { (Get-Item "$entry\command").GetValue('') }
+Check ($line -eq "`"$App\DynamicWallpaper.exe`" --set `"%1`"") "the right-click entry runs this copy"
+# Run what Explorer would run, with a name that needs its quotes.
+Copy-Item $video "$media\my video.mp4"
+$attached = LogCount 'Desktop: attached'
+if ($line -match '^"([^"]+)" (.*)$') { Start-Process $Matches[1] -ArgumentList $Matches[2].Replace('%1', "$media\my video.mp4") }
+Check (WaitLog 'Desktop: attached' $attached) "the right-click entry sets the wallpaper"
+$window = OpenSettings
+Flip (Element $window $menu)
+Check (-not (Test-Path $entry)) "the right-click entry can be removed"
+Check ((ReadSettings).Monitors.'*' -eq "$media\my video.mp4") "the settings window keeps a change made outside it"
+StopAll

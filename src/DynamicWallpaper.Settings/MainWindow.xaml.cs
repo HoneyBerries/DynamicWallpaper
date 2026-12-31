@@ -29,6 +29,11 @@ public sealed partial class MainWindow : Window
         // A number still being typed counts, even if the window is closed straight away.
         AppWindow.Closing += (_, _) => (Pages.Content as PlaylistPage)?.CommitTyping();
         Closed += (_, _) => SettingsStore.FlushPending();
+        Activated += (_, e) =>
+        {
+            if (e.WindowActivationState != WindowActivationState.Deactivated && SettingsStore.ReloadIfChangedElsewhere()
+                && Pages.Content is { } page) Pages.Navigate(page.GetType());
+        };
 
         // "--page name" opens a particular page.
         var args = Environment.GetCommandLineArgs();
