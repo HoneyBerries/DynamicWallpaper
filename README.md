@@ -1,31 +1,52 @@
 # Dynamic Wallpaper
 
 Video and web wallpapers for Windows 11, written in C#.
-It is an early version that has not yet been tried on a personal PC.
+It is an early version: it is tested automatically on Windows build machines, but has not yet been tried
+on a personal PC with a graphics card or with several monitors.
 
 ## Set it up
 1. Open the **Actions** tab, choose the newest green "Windows build" run, and download **DynamicWallpaper**
    (you need to be signed in to GitHub). Unzip it somewhere permanent.
-2. Get mpv (the video player, version 0.39 or newer) from https://mpv.io/installation/ and copy `mpv.exe`
-   and the files next to it into the `mpv` folder. Web wallpapers work without this.
-3. Double-click **Test desktop.bat**. Each monitor should turn a solid colour with your icons still on top.
-4. Run **DynamicWallpaper.exe**. It lives near the clock; double-click its icon for settings.
+2. Double-click **DynamicWallpaper.exe**. The settings window opens with a few sample wallpapers.
+3. Pick one and press **Set as wallpaper**, or add your own videos, pictures and web pages.
 
 Windows may warn that the app is unrecognised because it is not signed.
 
+### Optional: mpv
+MP4, WebM and MOV videos, GIFs and pictures play without anything extra. Installing
+[mpv](https://mpv.io/installation/) (version 0.39 or newer) adds every other format, volume and speed
+control, and seamless looping. Copy `mpv.exe` and the files next to it into the `mpv` folder, then
+choose **Restart wallpapers** from the icon near the clock.
+
 ## What it does
-- A video, picture or web page behind your icons, chosen per monitor.
-- Pauses when windows or games cover the screen, when the PC is locked, or on battery.
-- A WinUI 3 settings window.
+- A video, picture, web page or website behind your icons: per monitor, or one stretched across all.
+- A playlist that changes the wallpaper on a timer, fading from one to the next.
+- Pauses when windows or games cover the screen, when the PC is locked, on battery, on remote desktop,
+  or while programs you choose are running.
+- Light and dark settings window (WinUI 3), an icon near the clock, and keyboard shortcuts:
+  Ctrl+Alt+Shift+**P** pause, **M** mute, **N** next.
+- "Set as Dynamic Wallpaper" in File Explorer's right-click menu (turn it on under General;
+  on Windows 11 it is under "Show more options").
+
+## Command line
+These control the running copy, or start it:
+
+```
+DynamicWallpaper.exe --set "C:\Videos\clip.mp4" [--monitor 2]
+DynamicWallpaper.exe --pause | --resume | --toggle | --mute | --unmute | --next | --quit
+```
 
 ## Limits
 - Web wallpapers cannot react to the mouse or to music.
 - Scripts in web pages are off unless you turn them on. Give each web wallpaper its own folder,
   and only run pages you trust: the internet block is not a full sandbox when scripts are on.
-- Starting a video may briefly take keyboard focus. Monitor choices may swap if Windows renumbers monitors.
+- Without mpv, a video with sound starts again from the beginning after a pause.
+- Monitor choices may swap if Windows renumbers monitors.
 
 ## If something goes wrong
-Send `dynamicwallpaper.log` from `%LOCALAPPDATA%\DynamicWallpaper`.
+**Test desktop.bat** shows a plain colour on each monitor, behind your icons, to check the basic trick
+works on your PC. Then send `dynamicwallpaper.log` from `%LOCALAPPDATA%\DynamicWallpaper`
+("Open log folder" in the icon's menu).
 
 ## Build
 Needs the .NET 10 SDK on Windows. See `.github/workflows/windows.yml` for the exact commands.
