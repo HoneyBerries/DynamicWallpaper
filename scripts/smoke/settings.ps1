@@ -50,7 +50,7 @@ Check (@((ReadSettings).Playlist.Items).Count -eq 2 -and (ReadSettings).Playlist
 Flip (Element $window 'Play a playlist')
 
 Choose (Element $window 'Performance' 'ListItem')
-TypeInto (Element $window 'Program name' 'Edit') 'mspaint.exe'
+TypeInto (Element (Element $window 'Program name') $null 'Edit') 'mspaint.exe'
 Press (Element $window 'Add' 'Button')
 Start-Sleep 2; Shot "9-app-rule"
 Check (@((ReadSettings).Pause.Apps.Process) -contains 'mspaint') "an app rule can be added"

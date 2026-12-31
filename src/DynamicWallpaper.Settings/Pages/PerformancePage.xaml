@@ -21,7 +21,8 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="Process" PlaceholderText="Program name, for example game.exe" />
+                <AutoSuggestBox x:Name="ProgramName" PlaceholderText="Pick a running program or type its name"
+                                AutomationProperties.Name="Program name" TextChanged="SuggestOnTyping" GotFocus="SuggestOnFocus" />
                 <CheckBox x:Name="Focused" Grid.Column="1" Content="Only while active" />
                 <Button Grid.Column="2" Content="Add" Click="AddRule" />
             </Grid>

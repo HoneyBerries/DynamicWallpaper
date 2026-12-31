@@ -17,6 +17,7 @@
             <ToggleSwitch x:Name="Hotkeys" Header="Keyboard shortcuts" Toggled="Changed" />
             <TextBlock Text="Ctrl+Alt+Shift+P pause, Ctrl+Alt+Shift+M mute, Ctrl+Alt+Shift+N next wallpaper" Style="{StaticResource Hint}" />
             <ToggleSwitch x:Name="Mute" Header="Mute all wallpapers" Toggled="Changed" />
+            <ToggleSwitch x:Name="Span" Header="Stretch one wallpaper across all monitors" Toggled="Changed" />
 
             <TextBlock Text="Web wallpapers" Style="{StaticResource SectionTitle}" />
             <ToggleSwitch x:Name="Scripts" Header="Let web pages run scripts (only for pages you trust)" Toggled="Changed" />

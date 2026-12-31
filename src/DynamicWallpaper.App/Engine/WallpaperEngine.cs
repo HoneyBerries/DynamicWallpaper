@@ -1,6 +1,6 @@
 namespace DynamicWallpaper.App.Engine;
 
-/// <summary>Keeps one player per monitor running, attached and paused when it should be. Runs on the UI thread.</summary>
+/// <summary>Keeps one player per monitor (or one spanning them all) running, attached and paused when it should be. Runs on the UI thread.</summary>
 internal sealed class WallpaperEngine : IDisposable
 {
     sealed class Slot
@@ -112,7 +112,11 @@ internal sealed class WallpaperEngine : IDisposable
 
     void Reconcile()
     {
-        var wanted = Screen.AllScreens.Select(SpecFor).OfType<PlayerSpec>().ToList();
+        var screens = Screen.AllScreens;
+        var surfaces = settings.Span && screens.Length > 1
+            ? [(AppSettings.SpanMonitor, screens.Select(s => s.Bounds.ToRectI()).Aggregate((all, next) => all.Union(next)))]
+            : screens.Select(s => (s.DeviceName, s.Bounds.ToRectI())).ToArray();
+        var wanted = surfaces.Select(s => SpecFor(s.Item1, s.Item2)).OfType<PlayerSpec>().ToList();
         // Keep monitor order, so that the sound stays on the first monitor.
         var ordered = wanted.Select(spec => slots.FirstOrDefault(s => s.Spec == spec) ?? Replacement(spec)).ToList();
         foreach (var slot in slots.Except(ordered).ToList()) Close(slot);
@@ -156,19 +160,18 @@ internal sealed class WallpaperEngine : IDisposable
         slot.Previous?.Dispose();
     }
 
-    PlayerSpec? SpecFor(Screen screen)
+    PlayerSpec? SpecFor(string monitor, RectI bounds)
     {
-        var source = settings.SourceFor(screen.DeviceName, playlistCurrent);
+        var source = settings.SourceFor(monitor, playlistCurrent);
         if (source is null) return null;
         var item = settings.ItemFor(source);
-        var bounds = screen.Bounds.ToRectI();
         // Only the options that affect this kind of wallpaper, so that others do not restart it.
         // Without mpv, sound is only on or off and the speed is fixed.
         bool mpv = Mpv.Find(AppContext.BaseDirectory) is not null;
         return WallpaperSource.Classify(source) == WallpaperKind.Video
-            ? new PlayerSpec(screen.DeviceName, source, bounds, mpv ? item.Volume : item.Volume > 0 ? 100 : 0,
+            ? new PlayerSpec(monitor, source, bounds, mpv ? item.Volume : item.Volume > 0 ? 100 : 0,
                 mpv ? item.Speed : 1, item.Fit, item.Brightness, item.Contrast, item.Saturation, false, false)
-            : new PlayerSpec(screen.DeviceName, source, bounds, item.Volume > 0 ? 100 : 0,
+            : new PlayerSpec(monitor, source, bounds, item.Volume > 0 ? 100 : 0,
                 1, FitMode.Fill, 0, 0, 0, settings.AllowWebScripts, settings.AllowWebInternet);
     }
 
@@ -188,9 +191,12 @@ internal sealed class WallpaperEngine : IDisposable
 
         foreach (var slot in slots.ToList())
         {
-            var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == slot.Spec.Monitor);
-            if (screen is null) continue;
-            var reason = PausePolicy.Reason(state with { CoveredFraction = anyHidden ? 1 : Covered(screen) }, pause);
+            // A spanning wallpaper is hidden only when every monitor is.
+            var screens = slot.Spec.Monitor == AppSettings.SpanMonitor
+                ? Screen.AllScreens
+                : Screen.AllScreens.Where(s => s.DeviceName == slot.Spec.Monitor).ToArray();
+            if (screens.Length == 0) continue;
+            var reason = PausePolicy.Reason(state with { CoveredFraction = anyHidden ? 1 : screens.Min(Covered) }, pause);
             allPaused &= reason is not null;
             bool stop = reason is not null && pause.StopInsteadOfPause;
             if (stop) DropPrevious(slot);
@@ -221,7 +227,7 @@ internal sealed class WallpaperEngine : IDisposable
                 {
                     slot.Paused = reason is not null;
                     Log.Write(slot.Paused
-                        ? $"Pausing {slot.Spec.Monitor}: {reason}; windows: {Visibility.Describe(screen.WorkingArea.ToRectI())}"
+                        ? $"Pausing {slot.Spec.Monitor}: {reason}; windows: {Visibility.Describe(screens[0].WorkingArea.ToRectI())}"
                         : $"Resuming {slot.Spec.Monitor}");
                     player.SetPaused(slot.Paused);
                 }

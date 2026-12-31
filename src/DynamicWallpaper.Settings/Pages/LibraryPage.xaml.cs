@@ -24,7 +24,8 @@ public sealed partial class LibraryPage : Page
 
         Monitors.Items.Add(new Target(AppSettings.AllMonitors, "All monitors"));
         int n = 1;
-        foreach (var m in Native.Monitors())
+        // A stretched wallpaper is the same on every monitor, so there is nothing to choose between.
+        foreach (var m in Settings.Span ? [] : Native.Monitors())
             Monitors.Items.Add(new Target(m.Device,
                 $"Monitor {n++} ({m.Monitor.Right - m.Monitor.Left}x{m.Monitor.Bottom - m.Monitor.Top}{((m.Flags & 1) != 0 ? ", main" : "")})"));
         Monitors.SelectedIndex = 0;

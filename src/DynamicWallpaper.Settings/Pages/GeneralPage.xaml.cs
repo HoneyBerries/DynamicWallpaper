@@ -20,6 +20,7 @@ public sealed partial class GeneralPage : Page
         TrayIcon.IsOn = Settings.ShowTrayIcon;
         Hotkeys.IsOn = Settings.Hotkeys;
         Mute.IsOn = Settings.MuteAll;
+        Span.IsOn = Settings.Span;
         Scripts.IsOn = Settings.AllowWebScripts;
         Internet.IsOn = Settings.AllowWebInternet;
         loading = false;
@@ -59,6 +60,7 @@ public sealed partial class GeneralPage : Page
         Settings.ShowTrayIcon = TrayIcon.IsOn;
         Settings.Hotkeys = Hotkeys.IsOn;
         Settings.MuteAll = Mute.IsOn;
+        Settings.Span = Span.IsOn;
         Settings.AllowWebScripts = Scripts.IsOn;
         Settings.AllowWebInternet = Internet.IsOn;
         SettingsStore.Changed();

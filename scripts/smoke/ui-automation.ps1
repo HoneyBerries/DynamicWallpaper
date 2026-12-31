@@ -10,7 +10,7 @@ function Element($parent, $name, $type, $seconds = 10) {
     if ($type) { $parts += Condition ([System.Windows.Automation.AutomationElement]::ControlTypeProperty) ([System.Windows.Automation.ControlType]::$type) }
     $wanted = if ($parts.Count -eq 1) { $parts[0] } else { New-Object System.Windows.Automation.AndCondition([System.Windows.Automation.Condition[]]$parts) }
     for ($i = 0; $i -lt $seconds * 2; $i++) {
-        $found = if ($parent) { $parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $wanted) }
+        $found = if ($parent) { $parent.FindFirst([System.Windows.Automation.TreeScope]::Subtree, $wanted) }
         if ($found) { return $found }
         Start-Sleep -Milliseconds 500
     }

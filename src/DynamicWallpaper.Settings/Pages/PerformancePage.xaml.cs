@@ -45,13 +45,35 @@ public sealed partial class PerformancePage : Page
         SettingsStore.Changed();
     }
 
+    void SuggestOnTyping(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput) Suggest();
+    }
+
+    void SuggestOnFocus(object sender, RoutedEventArgs e) => Suggest();
+
+    // Programs with a window of their own, which is what a game or editor is.
+    void Suggest()
+    {
+        var typed = ProgramName.Text.Trim();
+        var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var process in System.Diagnostics.Process.GetProcesses())
+        {
+            using (process)
+                if (process.MainWindowHandle != IntPtr.Zero && process.ProcessName != "DynamicWallpaper.Settings"
+                    && process.ProcessName.Contains(typed, StringComparison.OrdinalIgnoreCase))
+                    names.Add(process.ProcessName);
+        }
+        ProgramName.ItemsSource = names.ToList();
+    }
+
     void AddRule(object sender, RoutedEventArgs e)
     {
-        var name = AppRules.Clean(Process.Text);
+        var name = AppRules.Clean(ProgramName.Text);
         if (name.Length == 0) return;
         Pause.Apps.RemoveAll(r => string.Equals(r.Process, name, StringComparison.OrdinalIgnoreCase));
         Pause.Apps.Add(new AppRule { Process = name, OnlyWhenFocused = Focused.IsChecked == true });
-        Process.Text = "";
+        ProgramName.Text = "";
         ShowRules();
         SettingsStore.Changed();
     }

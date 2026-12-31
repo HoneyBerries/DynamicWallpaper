@@ -8,11 +8,16 @@ public sealed class AppSettings
     /// <summary>Key used for "every monitor that has no wallpaper of its own".</summary>
     public const string AllMonitors = "*";
 
+    /// <summary>The monitor name of the one wallpaper stretched over all monitors. It has no choice of its own.</summary>
+    public const string SpanMonitor = "span";
+
     /// <summary>Monitor name (or <see cref="AllMonitors"/>) to wallpaper source.</summary>
     public Dictionary<string, string> Monitors { get; set; } = new();
     public List<LibraryItem> Library { get; set; } = new();
     public PlaylistSettings Playlist { get; set; } = new();
     public PauseSettings Pause { get; set; } = new();
+    /// <summary>Stretch one wallpaper over all monitors instead of giving each its own.</summary>
+    public bool Span { get; set; }
     public bool MuteAll { get; set; }
     public bool ShowTrayIcon { get; set; } = true;
     public bool Hotkeys { get; set; } = true;
