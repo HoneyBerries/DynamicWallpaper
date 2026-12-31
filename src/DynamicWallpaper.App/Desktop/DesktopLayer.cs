@@ -51,7 +51,7 @@ internal static class DesktopLayer
     public static bool Attach(IntPtr window, Layer layer, RectI screen, bool visible = true)
     {
         long style = Style(window);
-        style &= ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX);
+        style &= ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_MINIMIZE);
         SetWindowLongPtr(window, GWL_STYLE, new IntPtr(style | WS_CHILD));
 
         long ex = ExStyle(window);

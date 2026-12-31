@@ -53,6 +53,7 @@ public static class ShellIntegration
             using var key = Registry.CurrentUser.CreateSubKey(path);
             key.SetValue(null, "Set as Dynamic Wallpaper");
             key.SetValue("Icon", trayExe);
+            key.SetValue("MultiSelectModel", "Single"); // not offered for several files, where the last would win
             using var command = key.CreateSubKey("command");
             command.SetValue(null, $"\"{trayExe}\" --set \"%1\"");
         }

@@ -20,7 +20,7 @@ Start-Process "$App\DynamicWallpaper.exe"
 $window = SettingsWindow
 Check ($null -ne $window) "the first start opens the settings window"
 Start-Sleep 6; Shot "9-first-run"
-Check (@((ReadSettings).Library.Source -match 'Waves\.html').Count -eq 1) "the samples are in the library on first start"
+Check (@((ReadSettings).Library | Where-Object { $_.Source -match 'Waves\.html$' }).Count -eq 1) "the samples are in the library on first start"
 
 $attached = LogCount 'Desktop: attached'
 Choose (Element $window 'Waves' 'ListItem')
@@ -82,5 +82,11 @@ Check (WaitLog 'Desktop: attached' $attached) "the right-click entry sets the wa
 $window = OpenSettings
 Flip (Element $window $menu)
 Check (-not (Test-Path $entry)) "the right-click entry can be removed"
-Check ((ReadSettings).Monitors.'*' -eq "$media\my video.mp4") "the settings window keeps a change made outside it"
+Flip (Element $window 'Mute all wallpapers')
+$saved = ReadSettings
+Check ($saved.MuteAll -and $saved.Monitors.'*' -eq "$media\my video.mp4") "the settings window keeps a change made outside it"
+# A file that does not exist must not take the place of the wallpaper in use.
+Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--set `"$media\missing.mp4`""
+Start-Sleep 3
+Check ((ReadSettings).Monitors.'*' -eq "$media\my video.mp4") "setting a missing file changes nothing"
 StopAll

@@ -276,3 +276,39 @@ public class SpanTests
         Assert.Equal("a.mp4", settings.SourceFor(AppSettings.SpanMonitor));
     }
 }
+
+public class SharedFileTests
+{
+    [Fact]
+    public void TheCopyFromBeforeTheLastSaveStandsInForAMissingFile()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var path = Path.Combine(folder, "settings.json");
+        File.WriteAllText(path + ".bak", """{ "MuteAll": true }""");
+
+        AppSettings.CreateIfMissing(path, folder);
+
+        Assert.False(File.Exists(path));
+        Assert.True(AppSettings.Load(path).MuteAll);
+        Directory.Delete(folder, true);
+    }
+
+    [Fact]
+    public async Task SavingAndReadingAtTheSameTimeLosesNothing()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        var path = Path.Combine(folder, "settings.json");
+        var settings = new AppSettings { MuteAll = true };
+        settings.Save(path);
+
+        var writers = Enumerable.Range(0, 2).Select(_ => Task.Run(() => { for (int i = 0; i < 50; i++) settings.Save(path); }));
+        var reader = Task.Run(() => { for (int i = 0; i < 100; i++) Assert.True(AppSettings.Load(path).MuteAll); });
+        await Task.WhenAll(writers.Append(reader));
+        Directory.Delete(folder, true);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void SettingNothingIsNotACommand(string source) => Assert.Null(AppCommand.Parse(["--set", source]));
+}

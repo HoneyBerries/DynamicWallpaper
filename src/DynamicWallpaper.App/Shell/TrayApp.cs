@@ -81,9 +81,11 @@ internal sealed class TrayApp : ApplicationContext
     // From "--set" and File Explorer's right-click menu.
     void SetWallpaper(string source, int monitor)
     {
-        if (WallpaperSource.Classify(source) == WallpaperKind.Unknown)
+        // Checked before saving, so that a mistake does not replace the wallpaper in use.
+        if (PlayerFactory.Problem(source) is { } problem)
         {
-            tray.Warn("This cannot be used as a wallpaper: " + source);
+            Log.Write(problem);
+            tray.Warn(problem);
             return;
         }
         var settings = AppSettings.Load(AppPaths.SettingsFile, current);

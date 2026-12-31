@@ -22,7 +22,12 @@ internal sealed class MpvPlayer(string mpvPath, string file, LibraryItem options
             Window = FindWindowTitled(pipe);
             if (Window != IntPtr.Zero)
             {
-                Native.ShowWindowAsync(Window, Native.SW_SHOWNOACTIVATE);
+                // It starts minimised (see Mpv.Arguments). Bring it back before it is moved.
+                for (int wait = 0; wait < 60 && Native.IsIconic(Window) && !Disposed; wait++)
+                {
+                    Native.ShowWindowAsync(Window, Native.SW_SHOWNOACTIVATE);
+                    await Task.Delay(50);
+                }
                 await Task.Delay(300); // let mpv finish placing its window before we move it
                 return !Disposed;
             }

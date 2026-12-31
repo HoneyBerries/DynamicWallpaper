@@ -98,9 +98,11 @@ public sealed class AppSettings
     /// </summary>
     public static AppSettings Load(string path, AppSettings? fallback = null)
     {
+        using var gate = new FileGate();
         try
         {
-            if (!File.Exists(path)) return new();
+            // A save that was cut short can leave only the copy from before it.
+            if (!File.Exists(path)) return File.Exists(path + ".bak") ? Read(path + ".bak") : new();
             return Read(path);
         }
         catch (JsonException)
@@ -136,7 +138,7 @@ public sealed class AppSettings
     /// <summary>Writes the first settings file, with the sample wallpapers already in the library.</summary>
     public static void CreateIfMissing(string path, string samplesFolder)
     {
-        if (File.Exists(path)) return;
+        if (File.Exists(path) || File.Exists(path + ".bak")) return;
         var settings = new AppSettings();
         if (Directory.Exists(samplesFolder))
             foreach (var page in Directory.EnumerateFiles(samplesFolder, "*.html", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase))
@@ -152,6 +154,7 @@ public sealed class AppSettings
     {
         if (ReadFailed) throw new IOException("The settings file could not be read, so it was not overwritten.");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        using var gate = new FileGate();
         var temp = path + ".tmp";
         // On the disk before it replaces the old file, so a power cut cannot leave an empty one.
         using (var stream = File.Create(temp))
@@ -167,7 +170,26 @@ public sealed class AppSettings
         });
     }
 
-    // The other program may be reading or writing the file at this very moment.
+    // The tray app and the settings program take turns with the file.
+    sealed class FileGate : IDisposable
+    {
+        readonly Mutex mutex = new(false, "DynamicWallpaper.SettingsFile");
+        readonly bool held;
+
+        public FileGate()
+        {
+            try { held = mutex.WaitOne(3000); }
+            catch (AbandonedMutexException) { held = true; } // the other program died while holding it
+        }
+
+        public void Dispose()
+        {
+            if (held) mutex.ReleaseMutex();
+            mutex.Dispose();
+        }
+    }
+
+    // Something else, such as a virus scanner, may have the file open for a moment.
     static T Retry<T>(Func<T> action)
     {
         for (int attempt = 1; ; attempt++)

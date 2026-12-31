@@ -46,7 +46,8 @@ internal sealed class CommandPipe : IDisposable
         }
     }
 
-    public static void Send(AppCommand command)
+    /// <summary>False if the running copy did not take it.</summary>
+    public static bool Send(AppCommand command)
     {
         try
         {
@@ -54,10 +55,12 @@ internal sealed class CommandPipe : IDisposable
             client.Connect(5000);
             using var writer = new StreamWriter(client);
             writer.WriteLine(JsonSerializer.Serialize(command));
+            return true;
         }
         catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException)
         {
             Log.Write("Could not reach the running copy: " + e.Message);
+            return false;
         }
     }
 

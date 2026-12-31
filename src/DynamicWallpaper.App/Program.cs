@@ -24,9 +24,12 @@ internal static class Program
         if (!first)
         {
             // With no command, ask the running copy to show its settings. This also works when its tray icon is hidden.
-            if (command is not null) CommandPipe.Send(command);
-            else if (!args.Contains("--background")) CommandPipe.Send(new(CommandKind.Open));
-            return;
+            var message = command ?? (args.Contains("--background") ? null : new(CommandKind.Open));
+            if (message is null || CommandPipe.Send(message) || message.Kind == CommandKind.Quit) return;
+
+            // It may be on its way out: no longer listening, but still closing its players. Then take its place.
+            try { if (!single.WaitOne(10000)) return; }
+            catch (AbandonedMutexException) { }
         }
         if (command?.Kind == CommandKind.Quit) return;
 

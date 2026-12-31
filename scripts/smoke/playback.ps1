@@ -10,7 +10,7 @@ foreach ($case in @{ File = $video; Volume = 0; Name = 'silent' }, @{ File = "$m
     [System.Windows.Forms.SendKeys]::SendWait('^%+p')
     Check (WaitLog 'Pausing .*paused by you' $paused 8) "without mpv, the $name video pauses"
     Start-Sleep 3; Shot "2a-$name-paused"
-    Check (@(Sample | Sort-Object -Unique).Count -gt 5) "without mpv, the paused $name video keeps its picture"
+    Check (@((Sample) | Sort-Object -Unique).Count -gt 5) "without mpv, the paused $name video keeps its picture"
     Check ((Changes 2) -eq 0) "without mpv, the paused $name video stands still"
     $used = CpuUse msedgewebview2 3
     Check ($used -lt 1) "without mpv, the paused $name video uses little CPU ($used s in 3 s)"

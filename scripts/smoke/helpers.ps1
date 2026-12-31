@@ -28,7 +28,8 @@ function Changes($seconds) {
 }
 
 # Escape closes the Start menu if Windows opened it.
-function Desktop { [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3 }
+# The ARM image opens a WSL window of its own now and then, over the desktop being looked at.
+function Desktop { Get-Process wsl -ErrorAction SilentlyContinue | Stop-Process -Force; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3 }
 function StopAll { Get-Process DynamicWallpaper*, mpv -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
 
 function LogCount($pattern) { if (Test-Path $log) { @(Select-String -Path $log -Pattern $pattern).Count } else { 0 } }

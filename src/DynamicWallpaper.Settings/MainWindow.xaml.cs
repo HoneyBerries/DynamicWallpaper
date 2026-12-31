@@ -12,6 +12,7 @@ public sealed partial class MainWindow : Window
     public const string WindowTitle = "Dynamic Wallpaper";
 
     readonly IntPtr hwnd;
+    readonly Microsoft.UI.Dispatching.DispatcherQueueTimer fileWatch;
 
     public MainWindow()
     {
@@ -28,12 +29,16 @@ public sealed partial class MainWindow : Window
         SettingsStore.Failed += ShowError;
         // A number still being typed counts, even if the window is closed straight away.
         AppWindow.Closing += (_, _) => (Pages.Content as PlaylistPage)?.CommitTyping();
-        Closed += (_, _) => SettingsStore.FlushPending();
-        Activated += (_, e) =>
+        Closed += (_, _) => { fileWatch.Stop(); SettingsStore.FlushPending(); };
+        // The tray app writes the file too (the right-click menu, the command line). Show that here at once,
+        // so that the next change made in this window does not undo it.
+        fileWatch = DispatcherQueue.CreateTimer();
+        fileWatch.Interval = TimeSpan.FromMilliseconds(500);
+        fileWatch.Tick += (_, _) =>
         {
-            if (e.WindowActivationState != WindowActivationState.Deactivated && SettingsStore.ReloadIfChangedElsewhere()
-                && Pages.Content is { } page) Pages.Navigate(page.GetType());
+            if (SettingsStore.ReloadIfChangedElsewhere() && Pages.Content is { } page) Pages.Navigate(page.GetType());
         };
+        fileWatch.Start();
 
         // "--page name" opens a particular page.
         var args = Environment.GetCommandLineArgs();
