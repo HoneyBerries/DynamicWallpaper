@@ -13,7 +13,7 @@ public static class Mpv
         return candidates.FirstOrDefault(File.Exists);
     }
 
-    public static IReadOnlyList<string> Arguments(string file, string pipeName, LibraryItem options, int volume, bool startPaused) =>
+    public static IReadOnlyList<string> Arguments(string file, string pipeName, LibraryItem options, int volume) =>
     [
         $"--title={pipeName}",           // how the app recognises this window
         "--sid=no",
@@ -49,7 +49,6 @@ public static class Mpv
         "--stop-screensaver=no",
         "--media-controls=no",
         $"--volume={Math.Clamp(volume, 0, 100)}",
-        $"--pause={(startPaused ? "yes" : "no")}",
         "--mute=yes",                   // the app unmutes once it knows whether this monitor should play sound
         $@"--input-ipc-server=\\.\pipe\{pipeName}",
         "--",

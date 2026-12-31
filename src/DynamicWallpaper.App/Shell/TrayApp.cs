@@ -52,9 +52,9 @@ internal sealed class TrayApp : ApplicationContext
     {
         try
         {
-            AppSettings.CreateIfMissing(AppPaths.SettingsFile, Path.Combine(AppContext.BaseDirectory, "samples"));
+            SettingsFile.CreateIfMissing(AppPaths.SettingsFile, Path.Combine(AppContext.BaseDirectory, "samples"));
             ShellIntegration.PointAt(Environment.ProcessPath!);
-            WebProfiles.Prune(AppSettings.Load(AppPaths.SettingsFile));
+            WebProfiles.Prune(SettingsFile.Load(AppPaths.SettingsFile));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
@@ -78,7 +78,7 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
-    // From "--set" and File Explorer's right-click menu.
+    // From the tray menu, "--set" and File Explorer's right-click menu.
     void SetWallpaper(string source, int monitor)
     {
         // Checked before saving, so that a mistake does not replace the wallpaper in use.
@@ -92,7 +92,7 @@ internal sealed class TrayApp : ApplicationContext
         var target = monitor >= 1 && monitor <= screens.Length ? screens[monitor - 1].DeviceName : AppSettings.AllMonitors;
         try
         {
-            AppSettings.Update(AppPaths.SettingsFile, settings =>
+            SettingsFile.Update(AppPaths.SettingsFile, settings =>
             {
                 settings.Add(source);
                 settings.SetWallpaper(target, source);
@@ -109,7 +109,7 @@ internal sealed class TrayApp : ApplicationContext
 
     void Load()
     {
-        var settings = current = AppSettings.Load(AppPaths.SettingsFile, current);
+        var settings = current = SettingsFile.Load(AppPaths.SettingsFile, current);
         Application.SetColorMode(Program.ColorModeFor(settings.Theme));
         tray.Update(settings);
         hotkeys.Enabled = settings.Hotkeys;

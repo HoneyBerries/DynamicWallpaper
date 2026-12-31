@@ -10,10 +10,10 @@ internal sealed class MpvPlayer(string mpvPath, string file, LibraryItem options
     readonly string pipe = "dynamicwallpaper-mpv-" + Guid.NewGuid().ToString("N");
     Task commands = Task.CompletedTask;
 
-    public override async Task<bool> StartAsync(bool paused)
+    public override async Task<bool> StartAsync()
     {
         var info = new ProcessStartInfo(mpvPath) { UseShellExecute = false };
-        foreach (var arg in Mpv.Arguments(file, pipe, options, volume, paused)) info.ArgumentList.Add(arg);
+        foreach (var arg in Mpv.Arguments(file, pipe, options, volume)) info.ArgumentList.Add(arg);
         var started = Launch(info);
         if (started is null) return false;
 

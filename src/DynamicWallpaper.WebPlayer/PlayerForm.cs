@@ -5,7 +5,7 @@ namespace DynamicWallpaper.WebPlayer;
 
 /// <summary>
 /// One web wallpaper. The main app reads our window handle from standard output, moves the window
-/// behind the icons, and sends "pause" or "resume" on standard input.
+/// behind the icons, and sends "pause", "resume", "mute" or "unmute" on standard input.
 /// </summary>
 internal sealed class PlayerForm : Form
 {
@@ -103,36 +103,40 @@ internal sealed class PlayerForm : Form
             loaded.TrySetResult();
         };
 
-        if (!local)
-        {
-            RetryWhenOffline(web, url!.AbsoluteUri);
-            web.Navigate(url.AbsoluteUri);
-            await FirstPaint(loaded.Task);
-            return;
-        }
+        if (media) await ShowMedia(web, Path.GetFullPath(source), loaded.Task);
+        else if (local) await ShowLocalPage(web, Path.GetFullPath(source), internet, loaded.Task);
+        else await ShowWebsite(web, url!.AbsoluteUri, loaded.Task);
+    }
 
-        if (media)
-        {
-            // Our own page, which may only show the one file it names.
-            web.NavigationStarting += (_, e) =>
-            {
-                if (!e.Uri.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
-            };
-            // Without scripts the page cannot say that a video does not play, but the browser can.
-            web.GetDevToolsProtocolEventReceiver("Media.playerErrorsRaised").DevToolsProtocolEventReceived += (_, e) =>
-            {
-                mediaError ??= e.ParameterObjectAsJson.ReplaceLineEndings(" ");
-                if (reported) Close();
-            };
-            await web.CallDevToolsProtocolMethodAsync("Media.enable", "{}");
-            web.Navigate(new Uri(Path.GetFullPath(source)).AbsoluteUri);
-            await FirstPaint(loaded.Task);
-            await Task.Delay(500); // decoding errors arrive a little after the page has loaded
-            if (mediaError is not null) throw new InvalidOperationException("This video cannot be played without mpv: " + mediaError);
-            return;
-        }
+    async Task ShowWebsite(CoreWebView2 web, string address, Task loaded)
+    {
+        RetryWhenOffline(web, address);
+        web.Navigate(address);
+        await FirstPaint(loaded);
+    }
 
-        var file = Path.GetFullPath(source);
+    async Task ShowMedia(CoreWebView2 web, string page, Task loaded)
+    {
+        // Our own page, which may only show the one file it names.
+        web.NavigationStarting += (_, e) =>
+        {
+            if (!e.Uri.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
+        };
+        // Without scripts the page cannot say that a video does not play, but the browser can.
+        web.GetDevToolsProtocolEventReceiver("Media.playerErrorsRaised").DevToolsProtocolEventReceived += (_, e) =>
+        {
+            mediaError ??= e.ParameterObjectAsJson.ReplaceLineEndings(" ");
+            if (reported) Close();
+        };
+        await web.CallDevToolsProtocolMethodAsync("Media.enable", "{}");
+        web.Navigate(new Uri(page).AbsoluteUri);
+        await FirstPaint(loaded);
+        await Task.Delay(500); // decoding errors arrive a little after the page has loaded
+        if (mediaError is not null) throw new InvalidOperationException("This video cannot be played without mpv: " + mediaError);
+    }
+
+    async Task ShowLocalPage(CoreWebView2 web, string file, bool internet, Task loaded)
+    {
         web.SetVirtualHostNameToFolderMapping(localHost, Path.GetDirectoryName(file)!, CoreWebView2HostResourceAccessKind.DenyCors);
         web.NavigationStarting += (_, e) =>
         {
@@ -148,7 +152,7 @@ internal sealed class PlayerForm : Form
             };
         }
         web.Navigate($"https://{localHost}/{Uri.EscapeDataString(Path.GetFileName(file))}");
-        await FirstPaint(loaded.Task);
+        await FirstPaint(loaded);
     }
 
     // At sign-in the network is often not up yet, and the browser would leave its error page showing.
@@ -188,9 +192,8 @@ internal sealed class PlayerForm : Form
             small.Save(path + ".tmp", System.Drawing.Imaging.ImageFormat.Png);
             File.Move(path + ".tmp", path, true); // never leave half a picture behind
         }
-        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or ArgumentException
-            or InvalidOperationException or IOException or UnauthorizedAccessException
-            or System.Runtime.InteropServices.ExternalException) { } // only a preview
+        catch (Exception e) when (e is System.Runtime.InteropServices.ExternalException or ArgumentException
+            or InvalidOperationException or IOException or UnauthorizedAccessException) { } // only a preview
     }
 
     bool IsLocal(string address) =>

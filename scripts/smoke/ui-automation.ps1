@@ -48,6 +48,3 @@ function Choose($element) { UsePattern $element ([System.Windows.Automation.Sele
 function Flip($element) { UsePattern $element ([System.Windows.Automation.TogglePattern]) { param($p) $p.Toggle() } }
 function Expand($element) { UsePattern $element ([System.Windows.Automation.ExpandCollapsePattern]) { param($p) $p.Expand() } }
 function TypeInto($element, $text) { UsePattern $element ([System.Windows.Automation.ValuePattern]) { param($p) $p.SetValue($text) } }
-
-# The settings file, once the window has had time to save.
-function ReadSettings { Start-Sleep 1; Get-Content "$config\settings.json" -Raw | ConvertFrom-Json }

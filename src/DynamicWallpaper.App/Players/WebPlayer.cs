@@ -16,7 +16,7 @@ internal sealed class WebPlayer(string source, string monitor, bool silent, bool
         profile = null;
     }
 
-    public override async Task<bool> StartAsync(bool paused)
+    public override async Task<bool> StartAsync()
     {
         var exe = Path.Combine(AppContext.BaseDirectory, "DynamicWallpaper.WebPlayer.exe");
         var info = new ProcessStartInfo(exe)
@@ -53,7 +53,6 @@ internal sealed class WebPlayer(string source, string monitor, bool silent, bool
             return false;
         }
         Window = new IntPtr(handle);
-        if (paused) SetPaused(true);
         return true;
     }
 

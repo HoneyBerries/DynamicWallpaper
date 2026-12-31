@@ -9,7 +9,7 @@ foreach ($theme in 'Light', 'Dark') {
         Check (-not $p.HasExited) "settings page $page ($theme) stays open"
         $p | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
     }
-    Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--background --show-menu"
+    Tell '--background --show-menu'
     Start-Sleep 6; Shot "6-$($theme.ToLower())-tray-menu"
     $change = Element (ProcessWindow DynamicWallpaper) 'Change wallpaper' 'MenuItem'
     Expand $change
@@ -103,7 +103,7 @@ Flip (Element $window 'Mute all wallpapers')
 $saved = ReadSettings
 Check ($saved.MuteAll -and $saved.Monitors.'*' -eq "$media\my video.mp4") "the settings window keeps a change made outside it"
 # A file that does not exist must not take the place of the wallpaper in use.
-Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--set `"$media\missing.mp4`""
+Tell "--set `"$media\missing.mp4`""
 Start-Sleep 3
 Check ((ReadSettings).Monitors.'*' -eq "$media\my video.mp4") "setting a missing file changes nothing"
 StopAll

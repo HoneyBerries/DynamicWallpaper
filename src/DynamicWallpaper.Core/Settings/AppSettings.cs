@@ -1,8 +1,8 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace DynamicWallpaper.Core;
 
+/// <summary>Everything the user can choose, and the rules for which wallpaper a monitor shows.</summary>
 public sealed class AppSettings
 {
     /// <summary>Key used for "every monitor that has no wallpaper of its own".</summary>
@@ -26,6 +26,10 @@ public sealed class AppSettings
     public bool AllowWebInternet { get; set; }
     /// <summary>"System", "Light" or "Dark".</summary>
     public string Theme { get; set; } = "System";
+
+    /// <summary>True when the file could not be read; saving would overwrite the user's real settings.</summary>
+    [JsonIgnore]
+    public bool ReadFailed { get; internal set; }
 
     static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
@@ -56,13 +60,13 @@ public sealed class AppSettings
     /// night wallpaper if it is showing, so that the choice is seen. An empty source for one monitor means
     /// that monitor shows nothing.
     /// </summary>
-    public void SetWallpaper(string monitor, string source, TimeOnly? time = null)
+    public void SetWallpaper(string monitor, string source, TimeOnly? now = null)
     {
         if (monitor == AllMonitors)
         {
             Monitors.Clear();
             Playlist.Enabled = false;
-            if (Night.IsNow(time ?? TimeOnly.FromDateTime(DateTime.Now))) Night.Enabled = false;
+            if (Night.IsNow(now)) Night.Enabled = false;
         }
         if (source.Length == 0 && monitor == AllMonitors) Monitors.Remove(monitor);
         else Monitors[monitor] = source;
@@ -100,129 +104,5 @@ public sealed class AppSettings
         Playlist.IntervalMinutes = Math.Clamp(Playlist.IntervalMinutes, 1, 24 * 60);
         Pause.Apps.RemoveAll(r => r is null || r.Process is null || AppRules.Clean(r.Process).Length == 0);
         Pause.CoverThreshold = double.IsFinite(Pause.CoverThreshold) ? Math.Clamp(Pause.CoverThreshold, 0.5, 1) : 0.95;
-    }
-
-    /// <summary>
-    /// Reads the settings. A damaged file is set aside and defaults are used. If the file exists but
-    /// cannot be read, the result is <paramref name="fallback"/> so that nothing is lost.
-    /// </summary>
-    public static AppSettings Load(string path, AppSettings? fallback = null)
-    {
-        using var gate = new FileGate();
-        try
-        {
-            // A save that was cut short can leave only the copy from before it.
-            if (!File.Exists(path)) return File.Exists(path + ".bak") ? Read(path + ".bak") : new();
-            return Read(path);
-        }
-        catch (JsonException)
-        {
-            // Keep the unreadable file so the user can recover it, then use the copy from before the last save.
-            try
-            {
-                File.Copy(path, path + ".bad", true);
-                if (File.Exists(path + ".bak")) return Read(path + ".bak");
-            }
-            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
-            return new();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return fallback ?? new() { ReadFailed = true };
-        }
-    }
-
-    static AppSettings Read(string path)
-    {
-        var text = Retry(() =>
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(stream);
-            return reader.ReadToEnd();
-        });
-        var settings = JsonSerializer.Deserialize<AppSettings>(text) ?? new();
-        settings.Normalize();
-        return settings;
-    }
-
-    /// <summary>Writes the first settings file, with the sample wallpapers already in the library.</summary>
-    public static void CreateIfMissing(string path, string samplesFolder)
-    {
-        if (File.Exists(path) || File.Exists(path + ".bak")) return;
-        var settings = new AppSettings();
-        if (Directory.Exists(samplesFolder))
-            foreach (var page in Directory.EnumerateFiles(samplesFolder, "*.html", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase))
-                settings.Add(page);
-        settings.Save(path);
-    }
-
-    /// <summary>True when the file could not be read; saving would overwrite the user's real settings.</summary>
-    [JsonIgnore]
-    public bool ReadFailed { get; private set; }
-
-    /// <summary>Reads, changes and saves in one turn, so that nothing the other program saves in between is lost.</summary>
-    public static void Update(string path, Action<AppSettings> change, AppSettings? fallback = null)
-    {
-        using var gate = new FileGate();
-        var settings = Load(path, fallback);
-        change(settings);
-        settings.Save(path);
-    }
-
-    /// <summary>Writes the file and returns the time stamped on what was written.</summary>
-    public DateTime Save(string path)
-    {
-        if (ReadFailed) throw new IOException("The settings file could not be read, so it was not overwritten.");
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        using var gate = new FileGate();
-        var temp = path + ".tmp";
-        // On the disk before it replaces the old file, so a power cut cannot leave an empty one.
-        using (var stream = File.Create(temp))
-        {
-            JsonSerializer.Serialize(stream, this, new JsonSerializerOptions { WriteIndented = true });
-            stream.Flush(flushToDisk: true);
-        }
-        Retry(() =>
-        {
-            if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
-            else File.Move(temp, path);
-            return true;
-        });
-        return File.GetLastWriteTimeUtc(path);
-    }
-
-    // The tray app and the settings program take turns with the file.
-    sealed class FileGate : IDisposable
-    {
-        readonly Mutex? mutex;
-        readonly bool held;
-
-        public FileGate()
-        {
-            try
-            {
-                mutex = new Mutex(false, "DynamicWallpaper.SettingsFile");
-                held = mutex.WaitOne(3000);
-            }
-            catch (AbandonedMutexException) { held = true; } // the other program died while holding it
-            // For example when the other program runs as administrator. Better to go without turns than to fail.
-            catch (Exception e) when (e is UnauthorizedAccessException or IOException or WaitHandleCannotBeOpenedException) { }
-        }
-
-        public void Dispose()
-        {
-            if (held) mutex!.ReleaseMutex();
-            mutex?.Dispose();
-        }
-    }
-
-    // Something else, such as a virus scanner, may have the file open for a moment.
-    static T Retry<T>(Func<T> action)
-    {
-        for (int attempt = 1; ; attempt++)
-        {
-            try { return action(); }
-            catch (Exception e) when (attempt < 5 && e is IOException or UnauthorizedAccessException) { Thread.Sleep(50 * attempt); }
-        }
     }
 }

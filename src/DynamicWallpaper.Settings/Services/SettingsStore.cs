@@ -9,7 +9,7 @@ internal static class SettingsStore
 {
     static DispatcherQueueTimer? delay;
 
-    public static AppSettings Current { get; private set; } = AppSettings.Load(AppPaths.SettingsFile);
+    public static AppSettings Current { get; private set; } = SettingsFile.Load(AppPaths.SettingsFile);
 
     static DateTime seen = Stamp();
     static DateTime Stamp() => File.GetLastWriteTimeUtc(AppPaths.SettingsFile);
@@ -40,7 +40,7 @@ internal static class SettingsStore
         delay?.Stop();
         try
         {
-            seen = Current.Save(AppPaths.SettingsFile);
+            seen = SettingsFile.Save(Current, AppPaths.SettingsFile);
             if (EventWaitHandle.TryOpenExisting(AppPaths.ReloadEvent, out var reload))
                 using (reload) reload.Set();
             else if (File.Exists(TrayApp))
@@ -54,14 +54,14 @@ internal static class SettingsStore
     }
 
     /// <summary>
-    /// Reads the file again if the tray app changed it (the right-click menu or the command line), so that
-    /// the next save here does not undo that. Returns true when the pages need to be shown afresh.
+    /// Reads the file again if the tray app changed it (from its menu, the right-click menu or the command
+    /// line), so that the next save here does not undo that. Returns true when the pages need to be shown afresh.
     /// </summary>
     public static bool ReloadIfChangedElsewhere()
     {
         var stamp = Stamp();
         if (delay?.IsRunning == true || stamp == seen) return false;
-        var loaded = AppSettings.Load(AppPaths.SettingsFile, Current);
+        var loaded = SettingsFile.Load(AppPaths.SettingsFile, Current);
         if (loaded == Current) return false; // could not be read just now, so try again
         (seen, Current) = (stamp, loaded);
         return true;

@@ -23,22 +23,25 @@ public sealed record AppCommand(CommandKind Kind, string? Source = null, int Mon
                 _ => null,
             };
             if (kind is null) continue;
-            if (kind != CommandKind.Set) return new(kind.Value);
-            if (i + 1 >= args.Count) return null;
-
-            var source = args[i + 1];
-            // The running app has its own current folder, so a relative path is resolved here.
-            if (string.IsNullOrWhiteSpace(source)) return null;
-            try
-            {
-                if (WallpaperSource.Classify(source) != WallpaperKind.WebUrl) source = Path.GetFullPath(source);
-            }
-            catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
-            int monitor = 0;
-            for (int j = 0; j + 1 < args.Count; j++)
-                if (args[j].Equals("--monitor", StringComparison.OrdinalIgnoreCase) && int.TryParse(args[j + 1], out var n)) monitor = n;
-            return new(CommandKind.Set, source, monitor);
+            return kind == CommandKind.Set ? ParseSet(args, i + 1) : new(kind.Value);
         }
         return null;
+    }
+
+    static AppCommand? ParseSet(IReadOnlyList<string> args, int at)
+    {
+        if (at >= args.Count || string.IsNullOrWhiteSpace(args[at])) return null;
+        var source = args[at];
+        try
+        {
+            // The running app has its own current folder, so a relative path is resolved here.
+            if (WallpaperSource.Classify(source) != WallpaperKind.WebUrl) source = Path.GetFullPath(source);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+
+        int monitor = 0;
+        for (int i = 0; i + 1 < args.Count; i++)
+            if (args[i].Equals("--monitor", StringComparison.OrdinalIgnoreCase) && int.TryParse(args[i + 1], out var n)) monitor = n;
+        return new(CommandKind.Set, source, monitor);
     }
 }

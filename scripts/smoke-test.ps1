@@ -26,7 +26,7 @@ Set-Content "$([Environment]::GetFolderPath('Desktop'))\An icon.txt" "test"
 Desktop; Shot "0-before"
 
 # 1. A plain colour behind the icons.
-Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--test"
+Tell '--test'
 Start-Sleep 8; Shot "1-colour-test"
 # Most of the desktop, as the build machine may have windows of its own open over part of it.
 $points = Sample

@@ -31,8 +31,7 @@ public sealed partial class MainWindow : Window
         // A number still being typed counts, even if the window is closed straight away.
         AppWindow.Closing += (_, _) => (Pages.Content as PlaylistPage)?.CommitTyping();
         Closed += (_, _) => { fileWatch.Stop(); SettingsStore.FlushPending(); };
-        // The tray app writes the file too (the right-click menu, the command line). Show that here at once,
-        // so that the next change made in this window does not undo it.
+        // Show changes the tray app makes to the settings file at once.
         fileWatch = DispatcherQueue.CreateTimer();
         fileWatch.Interval = TimeSpan.FromMilliseconds(500);
         fileWatch.Tick += (_, _) =>

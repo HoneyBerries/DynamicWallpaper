@@ -1,4 +1,5 @@
-# Screen capture, checks and log watching. Uses $App, $Out, $config and $log from smoke-test.ps1.
+# Screen capture, checks, log watching, and configuring and starting the app.
+# Uses $App, $Out, $config and $log from smoke-test.ps1.
 
 function Note($text) { Write-Host $text; Add-Content "$Out\results.txt" $text }
 function Check($ok, $what) { if ($ok) { Note "ok: $what" } else { Note "FAILED: $what" } }
@@ -85,9 +86,20 @@ function Configure($source, $theme, $extra) {
     if ($extra) { foreach ($key in $extra.Keys) { $settings[$key] = $extra[$key] } }
     $settings | ConvertTo-Json -Depth 5 | Set-Content "$config\settings.json"
 }
+# The settings file, once whoever changed it has had time to save.
+function ReadSettings { Start-Sleep 1; Get-Content "$config\settings.json" -Raw | ConvertFrom-Json }
+
+# Runs the app with these arguments. If a copy is running already, that one carries them out.
+function Tell($arguments) { Start-Process "$App\DynamicWallpaper.exe" -ArgumentList $arguments }
 function StartApp {
     $before = LogCount 'Desktop: attached'
-    Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--background"
+    Tell '--background'
     Check (WaitLog 'Desktop: attached' $before 60) "a player attached to the desktop"
     Start-Sleep 4
+}
+# Presses the pause shortcut and waits for the log line it should cause.
+function PressPause($pattern, $what) {
+    $before = LogCount $pattern
+    [System.Windows.Forms.SendKeys]::SendWait('^%+p')
+    Check (WaitLog $pattern $before 8) $what
 }

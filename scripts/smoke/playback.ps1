@@ -6,16 +6,13 @@ foreach ($case in @{ File = $video; Volume = 0; Name = 'silent' }, @{ File = "$m
     Configure $case.File 'System' @{ Library = @(@{ Source = $case.File; Name = 'Clip'; Volume = $case.Volume }) }
     StartApp; Desktop; Shot "2a-$name-without-mpv"
     Check ((Changes 2) -gt 5) "without mpv, the $name video is moving"
-    $paused = LogCount 'Pausing .*paused by you'; $resumed = LogCount 'Resuming'
-    [System.Windows.Forms.SendKeys]::SendWait('^%+p')
-    Check (WaitLog 'Pausing .*paused by you' $paused 8) "without mpv, the $name video pauses"
+    PressPause 'Pausing .*paused by you' "without mpv, the $name video pauses"
     Start-Sleep 3; Shot "2a-$name-paused"
     Check (@((Sample) | Sort-Object -Unique).Count -gt 5) "without mpv, the paused $name video keeps its picture"
     Check (StandsStill) "without mpv, the paused $name video stands still"
     $used = CpuUse msedgewebview2 3
     Check ($used -lt 1) "without mpv, the paused $name video uses little CPU ($used s in 3 s)"
-    [System.Windows.Forms.SendKeys]::SendWait('^%+p')
-    Check (WaitLog 'Resuming' $resumed 8) "without mpv, the $name video resumes"
+    PressPause 'Resuming' "without mpv, the $name video resumes"
     Start-Sleep 4; Shot "2a-$name-resumed"
     Check ((Changes 2) -gt 5) "without mpv, the $name video moves again"
     Usage
@@ -23,7 +20,7 @@ foreach ($case in @{ File = $video; Volume = 0; Name = 'silent' }, @{ File = "$m
 }
 $failed = LogCount 'Web player failed'
 Configure "$media\oldcodec.mp4" 'System'
-Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--background"
+Tell '--background'
 Check (WaitLog 'Web player failed' $failed 40) "without mpv, a format it cannot play is reported"
 StopAll
 
@@ -58,11 +55,8 @@ Start-Sleep 2
 Check ((Changes 2) -gt 5) "moving again after resuming"
 
 # 5. Keyboard shortcut.
-$paused = LogCount 'Pausing .*paused by you'; $resumed = LogCount 'Resuming'
-[System.Windows.Forms.SendKeys]::SendWait('^%+p')
-Check (WaitLog 'Pausing .*paused by you' $paused 8) "Ctrl+Alt+Shift+P pauses"
-[System.Windows.Forms.SendKeys]::SendWait('^%+p')
-Check (WaitLog 'Resuming' $resumed 8) "Ctrl+Alt+Shift+P resumes"
+PressPause 'Pausing .*paused by you' "Ctrl+Alt+Shift+P pauses"
+PressPause 'Resuming' "Ctrl+Alt+Shift+P resumes"
 
 # 6. A player that dies is replaced.
 $attached = LogCount 'Desktop: attached'

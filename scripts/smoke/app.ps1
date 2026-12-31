@@ -25,7 +25,6 @@ Check ([bool](Get-Process DynamicWallpaper.Settings -ErrorAction SilentlyContinu
 Check (@(Get-Process DynamicWallpaper -ErrorAction SilentlyContinue).Count -eq 1) "only one copy runs"
 Get-Process DynamicWallpaper.Settings -ErrorAction SilentlyContinue | Stop-Process -Force
 
-
 # 10. Players must not outlive the app, even if it is killed.
 Get-Process DynamicWallpaper | Stop-Process -Force
 Start-Sleep 3
@@ -34,7 +33,6 @@ StopAll
 
 # 11. The command line controls the running copy.
 Configure $video 'System'; StartApp
-function Tell($arguments) { Start-Process "$App\DynamicWallpaper.exe" -ArgumentList $arguments }
 $paused = LogCount 'Pausing .*paused by you'; $resumed = LogCount 'Resuming'
 Tell '--pause'; Check (WaitLog 'Pausing .*paused by you' $paused) "--pause pauses"
 Tell '--resume'; Check (WaitLog 'Resuming' $resumed) "--resume resumes"
@@ -60,7 +58,7 @@ StopAll
 # With nothing to show by day, the clock is still watched.
 $attached = LogCount 'Desktop: attached'
 Configure $web 'System' @{ Night = @{ Enabled = $true; Source = $second; From = At 30; Until = At 3600 }; Monitors = @{} }
-Start-Process "$App\DynamicWallpaper.exe" -ArgumentList "--background"
+Tell '--background'
 Check (WaitLog 'Desktop: attached' $attached 90) "the night wallpaper starts by itself"
 StopAll
 

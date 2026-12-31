@@ -48,8 +48,8 @@ Separate processes, so a crash or hang in one player or the UI cannot take down 
 | `Settings` | WinUI 3 window, installed in the `settings\` subfolder. |
 
 mpv (video, GIF, pictures) is another process per monitor. It is GPL, optional and not shipped; the app
-looks for `mpv.exe` only in its own `mpv\` folder. Both paths must keep working: without mpv,
-`MediaPage` generates a script-free page, which cannot change speed or volume level.
+looks for `mpv.exe` only in its own folder and its `mpv\` subfolder. Both paths must keep working: without
+mpv, `MediaPage` generates a script-free page, which cannot change speed or volume level.
 
 **Settings flow.** The settings program writes `%APPDATA%\DynamicWallpaper\settings.json` and sets the
 named event in `AppPaths.ReloadEvent`; the tray app reloads and `WallpaperEngine.Apply` reconciles.

@@ -9,5 +9,7 @@ public sealed class NightSettings
     public TimeOnly Until { get; set; } = new(7, 0);
 
     /// <summary>True when the night wallpaper is the one to show. The night may run past midnight.</summary>
-    public bool IsNow(TimeOnly time) => Enabled && Source.Length > 0 && time.IsBetween(From, Until);
+    /// <param name="now">The time of day; the clock's when left out.</param>
+    public bool IsNow(TimeOnly? now = null) =>
+        Enabled && Source.Length > 0 && (now ?? TimeOnly.FromDateTime(DateTime.Now)).IsBetween(From, Until);
 }

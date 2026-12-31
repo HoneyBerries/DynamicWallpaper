@@ -12,9 +12,8 @@ internal static class Pickers
     {
         var picker = new FileOpenPicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Window);
-        foreach (var extension in WallpaperSource.VideoExtensions) picker.FileTypeFilter.Add(extension);
-        picker.FileTypeFilter.Add(".html");
-        picker.FileTypeFilter.Add(".htm");
+        foreach (var extension in WallpaperSource.VideoExtensions.Concat(WallpaperSource.PageExtensions))
+            picker.FileTypeFilter.Add(extension);
         var files = await picker.PickMultipleFilesAsync();
         return files.Count == 0 ? null : files.Select(f => f.Path).ToList();
     }

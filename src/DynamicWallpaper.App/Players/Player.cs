@@ -12,7 +12,7 @@ internal abstract class Player : IDisposable
     public bool HasExited => process is null || process.HasExited;
     protected bool Disposed { get; private set; }
 
-    public abstract Task<bool> StartAsync(bool paused);
+    public abstract Task<bool> StartAsync();
     public abstract void SetPaused(bool paused);
     public abstract void SetMuted(bool muted);
 

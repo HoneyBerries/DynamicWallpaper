@@ -3,17 +3,6 @@ namespace DynamicWallpaper.App.Engine;
 /// <summary>Keeps one player per monitor (or one spanning them all) running, attached and paused when it should be. Runs on the UI thread.</summary>
 internal sealed class WallpaperEngine : IDisposable
 {
-    sealed class Slot
-    {
-        public required PlayerSpec Spec;
-        public Player? Player;
-        public Player? Previous; // stays on screen until the new player is ready
-        public bool Starting, Ready, Paused, Warned;
-        public int Failures;
-        public bool? SentMute;
-        public DateTime RetryAfter, StartedAt;
-    }
-
     readonly List<Slot> slots = new();
     readonly System.Windows.Forms.Timer timer = new() { Interval = 500 };
     readonly SystemState system = new();
@@ -35,11 +24,7 @@ internal sealed class WallpaperEngine : IDisposable
     // After sleep or unlock, whatever made a player fail has often passed.
     void RetryNow()
     {
-        foreach (var slot in slots)
-        {
-            slot.Failures = 0;
-            slot.RetryAfter = default;
-        }
+        foreach (var slot in slots) slot.RetryNow();
     }
 
     public bool ManuallyPaused
@@ -65,8 +50,8 @@ internal sealed class WallpaperEngine : IDisposable
         {
             // If every copy is paused, keep the first as owner, so that resuming does not double the sound.
             var copies = slots.Where(s => s.Spec.Source == slot.Spec.Source && s.Ready).ToList();
-            var owner = copies.FirstOrDefault(s => !s.Paused) ?? copies.FirstOrDefault();
-            bool mute = muted || (owner is not null && owner != slot);
+            var owner = copies.FirstOrDefault(s => !s.Paused) ?? copies[0];
+            bool mute = muted || owner != slot;
             if (slot.SentMute == mute) continue;
             slot.SentMute = mute;
             slot.Player!.SetMuted(mute);
@@ -110,19 +95,19 @@ internal sealed class WallpaperEngine : IDisposable
         Reconcile();
     }
 
-    bool IsNight => settings.Night.IsNow(TimeOnly.FromDateTime(DateTime.Now));
-
     void Reconcile()
     {
-        night = IsNight;
+        night = settings.Night.IsNow();
         var screens = Screen.AllScreens;
-        var surfaces = settings.Span && screens.Length > 1
+        (string Monitor, RectI Bounds)[] surfaces = settings.Span && screens.Length > 1
             ? [(AppSettings.SpanMonitor, screens.Select(s => s.Bounds.ToRectI()).Aggregate((all, next) => all.Union(next)))]
             : screens.Select(s => (s.DeviceName, s.Bounds.ToRectI())).ToArray();
-        var wanted = surfaces.Select(s => SpecFor(s.Item1, s.Item2)).OfType<PlayerSpec>().ToList();
+        var wanted = surfaces.Select(s => settings.SourceFor(s.Monitor, playlistCurrent, night) is { } source
+            ? PlayerFactory.SpecFor(source, s.Monitor, s.Bounds, settings) : null).OfType<PlayerSpec>().ToList();
         // Keep monitor order, so that the sound stays on the first monitor.
-        var ordered = wanted.Select(spec => slots.FirstOrDefault(s => s.Spec == spec) ?? Replacement(spec)).ToList();
-        foreach (var slot in slots.Except(ordered).ToList()) Close(slot);
+        var ordered = wanted.Select(spec => slots.FirstOrDefault(s => s.Spec == spec)
+            ?? Slot.Replacing(slots.FirstOrDefault(s => s.Spec.Monitor == spec.Monitor), spec)).ToList();
+        foreach (var slot in slots.Except(ordered).ToList()) slot.Close();
         slots.Clear();
         slots.AddRange(ordered);
         RetryNow();
@@ -139,51 +124,10 @@ internal sealed class WallpaperEngine : IDisposable
         Tick();
     }
 
-    // A new slot takes over whatever its monitor is showing now, to switch without a gap.
-    Slot Replacement(PlayerSpec spec)
-    {
-        var slot = new Slot { Spec = spec };
-        if (slots.FirstOrDefault(s => s.Spec.Monitor == spec.Monitor) is not { } old) return slot;
-        // While one is still fading in over another, hand on the one underneath, which is fully visible.
-        if (old.Ready && old.Previous is null)
-        {
-            slot.Previous = old.Player;
-            old.Player = null;
-        }
-        else
-        {
-            slot.Previous = old.Previous;
-            old.Previous = null;
-        }
-        slot.Previous?.SetMuted(true);
-        return slot;
-    }
-
-    static void Close(Slot slot)
-    {
-        slot.Player?.Dispose();
-        slot.Previous?.Dispose();
-    }
-
-    PlayerSpec? SpecFor(string monitor, RectI bounds)
-    {
-        var source = settings.SourceFor(monitor, playlistCurrent, night);
-        if (source is null) return null;
-        var item = settings.ItemFor(source);
-        // Only the options that affect this kind of wallpaper, so that others do not restart it.
-        // Without mpv, sound is only on or off and the speed is fixed.
-        bool mpv = Mpv.Find(AppContext.BaseDirectory) is not null;
-        return WallpaperSource.Classify(source) == WallpaperKind.Video
-            ? new PlayerSpec(monitor, source, bounds, mpv ? item.Volume : item.Volume > 0 ? 100 : 0,
-                mpv ? item.Speed : 1, item.Fit, item.Brightness, item.Contrast, item.Saturation, false, false)
-            : new PlayerSpec(monitor, source, bounds, item.Volume > 0 ? 100 : 0,
-                1, FitMode.Fill, 0, 0, 0, settings.AllowWebScripts, settings.AllowWebInternet);
-    }
-
     void Tick()
     {
         if (disposed) return;
-        if (IsNight != night)
+        if (settings.Night.IsNow() != night)
         {
             Reconcile();
             return;
@@ -209,7 +153,7 @@ internal sealed class WallpaperEngine : IDisposable
             var reason = PausePolicy.Reason(state with { CoveredFraction = anyHidden ? 1 : screens.Min(Covered) }, pause);
             allPaused &= reason is not null;
             bool stop = reason is not null && pause.StopInsteadOfPause;
-            if (stop) DropPrevious(slot);
+            if (stop) slot.DropPrevious();
 
             if (slot.Ready)
             {
@@ -217,7 +161,7 @@ internal sealed class WallpaperEngine : IDisposable
                 if (player.HasExited || !DesktopLayer.IsStillAttached(player.Window, layer))
                 {
                     Log.Write($"Player on {slot.Spec.Monitor} was lost; restarting");
-                    Drop(slot, countFailure: DateTime.UtcNow - slot.StartedAt < TimeSpan.FromMinutes(1));
+                    slot.Drop(countFailure: DateTime.UtcNow - slot.StartedAt < TimeSpan.FromMinutes(1));
                     if (slot.Failures >= 3) Warn(slot, $"{Path.GetFileName(slot.Spec.Source)} keeps stopping. See the log for details.");
                     layer = DesktopLayer.FindLayer();
                     if (layer is null) return;
@@ -226,7 +170,7 @@ internal sealed class WallpaperEngine : IDisposable
                 if (stop)
                 {
                     Log.Write($"Stopping {slot.Spec.Monitor}: {reason}");
-                    Drop(slot, countFailure: false);
+                    slot.Drop(countFailure: false);
                     continue;
                 }
                 if (layer.Raised && !Native.IsWindow(layer.IconView)) layer = DesktopLayer.FindLayer();
@@ -265,18 +209,18 @@ internal sealed class WallpaperEngine : IDisposable
             {
                 // Not permanent: the drive may still be connecting, or mpv may be added.
                 slot.Failures = Math.Max(slot.Failures, 2);
-                Drop(slot, countFailure: true);
+                slot.Drop(countFailure: true);
                 Warn(slot, problem!);
                 return;
             }
             slot.Player = player;
-            bool started = await player.StartAsync(paused: false);
+            bool started = await player.StartAsync();
             // Settings may have changed while we were waiting.
             if (disposed || !slots.Contains(slot)) { player.Dispose(); return; }
             bool fade = slot.Previous is not null && layer is { Raised: true };
             if (!started || layer is null || !DesktopLayer.Attach(player.Window, layer, slot.Spec.Bounds, visible: !fade))
             {
-                Drop(slot, countFailure: true);
+                slot.Drop(countFailure: true);
                 if (slot.Failures >= 3) Warn(slot, $"Could not show {Path.GetFileName(slot.Spec.Source)}. See the log for details.");
                 return;
             }
@@ -286,14 +230,14 @@ internal sealed class WallpaperEngine : IDisposable
             if (slot.Previous is null) return;
             await Task.Delay(200); // give the new player time to paint
             if (fade) await DesktopLayer.FadeIn(player.Window);
-            DropPrevious(slot);
+            slot.DropPrevious();
         }
         catch (Exception e)
         {
             Log.Write("Start failed: " + e);
             player?.Dispose();
             if (disposed || !slots.Contains(slot)) return;
-            Drop(slot, countFailure: true);
+            slot.Drop(countFailure: true);
             Warn(slot, "Could not start the wallpaper: " + e.Message);
         }
         finally { slot.Starting = false; }
@@ -307,31 +251,10 @@ internal sealed class WallpaperEngine : IDisposable
         Problem?.Invoke(message);
     }
 
-    static void DropPrevious(Slot slot)
-    {
-        slot.Previous?.Dispose();
-        slot.Previous = null;
-    }
-
-    static void Drop(Slot slot, bool countFailure)
-    {
-        slot.Player?.Dispose();
-        slot.Player = null;
-        slot.Ready = false;
-        slot.SentMute = null;
-        slot.Paused = false;
-        slot.Failures = countFailure ? slot.Failures + 1 : 0;
-        if (slot.Failures == 0) slot.Warned = false;
-        // The old wallpaper stays through a passing failure, but not for a new one that will not start.
-        if (slot.Failures >= 3) DropPrevious(slot);
-        var wait = slot.Failures < 3 ? TimeSpan.FromSeconds(2) : slot.Failures < 6 ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(5);
-        slot.RetryAfter = DateTime.UtcNow + wait;
-    }
-
     void StopAll()
     {
         timer.Stop();
-        foreach (var slot in slots) Close(slot);
+        foreach (var slot in slots) slot.Close();
         slots.Clear();
         DesktopLayer.Restore(layer);
         layer = null;

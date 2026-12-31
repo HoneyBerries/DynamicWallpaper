@@ -7,7 +7,7 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
         // The tray menu and message boxes follow the theme chosen in settings.
-        Application.SetColorMode(ColorModeFor(AppSettings.Load(AppPaths.SettingsFile).Theme));
+        Application.SetColorMode(ColorModeFor(SettingsFile.Load(AppPaths.SettingsFile).Theme));
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => Log.Write("Error: " + e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write("Fatal: " + e.ExceptionObject);
