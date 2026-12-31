@@ -78,6 +78,11 @@ foreach ($theme in 'Dark', 'Light') {
     Choose (Element $window $theme 'ListItem')
     Start-Sleep 2; Shot "9-switched-to-$($theme.ToLower())"
     Check ((ReadSettings).Theme -eq $theme) "switching to the $theme theme works"
+    # The end of the playlist page, which the screenshots of each page do not reach.
+    Choose (Element $window 'Playlist' 'ListItem')
+    ScrollToEnd $window
+    Shot "9-night-times-$($theme.ToLower())"
+    Choose (Element $window 'General' 'ListItem')
 }
 
 Flip (Element $window 'Start with Windows')

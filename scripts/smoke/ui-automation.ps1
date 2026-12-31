@@ -43,6 +43,14 @@ function UsePattern($element, $pattern, $action) {
 }
 # Scrolls a control into view, for the screenshot.
 function Reveal($element) { if ($element) { try { $element.SetFocus() } catch { } ; Start-Sleep 1 } }
+function ScrollToEnd($window) {
+    $scrollable = Condition ([System.Windows.Automation.AutomationElement]::IsScrollPatternAvailableProperty) $true
+    foreach ($area in $window.FindAll([System.Windows.Automation.TreeScope]::Subtree, $scrollable)) {
+        $scroll = $area.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+        if ($scroll.Current.VerticallyScrollable) { $scroll.SetScrollPercent(-1, 100) }
+    }
+    Start-Sleep 1
+}
 function Press($element) { UsePattern $element ([System.Windows.Automation.InvokePattern]) { param($p) $p.Invoke() } }
 function Choose($element) { UsePattern $element ([System.Windows.Automation.SelectionItemPattern]) { param($p) $p.Select() } }
 function Flip($element) { UsePattern $element ([System.Windows.Automation.TogglePattern]) { param($p) $p.Toggle() } }
