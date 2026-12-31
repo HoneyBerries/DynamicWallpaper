@@ -3,7 +3,7 @@ namespace DynamicWallpaper.App.Engine;
 internal static class PlayerFactory
 {
     /// <summary>Returns a player for the spec, or an explanation of why there cannot be one.</summary>
-    public static (IPlayer? Player, string? Problem) Create(PlayerSpec spec)
+    public static (Player? Player, string? Problem) Create(PlayerSpec spec)
     {
         var kind = WallpaperSource.Classify(spec.Source);
         if (kind is WallpaperKind.Video or WallpaperKind.WebPage && !File.Exists(spec.Source))

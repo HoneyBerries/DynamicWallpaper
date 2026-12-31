@@ -18,7 +18,7 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.AddRange([pause, mute, next]);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Restart wallpapers", null, (_, _) => engine.Restart());
-        menu.Items.Add("Open log folder", null, (_, _) => System.Diagnostics.Process.Start("explorer.exe", $"\"{Log.Folder}\"")?.Dispose());
+        menu.Items.Add("Open log folder", null, (_, _) => Log.OpenFolder());
         menu.Items.Add("Exit", null, (_, _) => exit());
         menu.Opening += (_, _) =>
         {

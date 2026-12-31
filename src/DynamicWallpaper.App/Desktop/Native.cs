@@ -10,13 +10,19 @@ internal static class Native
         WS_SYSMENU = 0x00080000, WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000;
     public const long WS_EX_LAYERED = 0x00080000, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80,
         WS_EX_APPWINDOW = 0x40000, WS_EX_NOACTIVATE = 0x08000000, WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
-    public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOACTIVATE = 0x10, SWP_FRAMECHANGED = 0x20, SWP_SHOWWINDOW = 0x40, SWP_ASYNCWINDOWPOS = 0x4000;
+    public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_FRAMECHANGED = 0x20, SWP_SHOWWINDOW = 0x40, SWP_ASYNCWINDOWPOS = 0x4000;
     public const uint GW_HWNDNEXT = 2;
     public static readonly IntPtr HWND_BOTTOM = new(1);
     public const uint LWA_ALPHA = 2, SMTO_NORMAL = 0, GA_PARENT = 1;
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
 
-    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left, Top, Right, Bottom;
+        public readonly RectI ToRectI() => new(Left, Top, Right, Bottom);
+    }
+
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
 
     public delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
@@ -46,6 +52,8 @@ internal static class Native
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT value, int size);
     [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
+
+    public static RectI ToRectI(this Rectangle r) => new(r.Left, r.Top, r.Right, r.Bottom);
 
     public static string ClassName(IntPtr hwnd)
     {

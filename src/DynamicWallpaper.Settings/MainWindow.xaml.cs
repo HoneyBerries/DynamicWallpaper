@@ -30,7 +30,7 @@ public sealed partial class MainWindow : Window
             Error.Message = message;
             Error.IsOpen = true;
         };
-        Closed += (_, _) => { if (SettingsStore.HasPendingChanges) SettingsStore.Flush(); };
+        Closed += (_, _) => SettingsStore.FlushPending();
 
         // "--page name" opens a particular page.
         var args = Environment.GetCommandLineArgs();
@@ -77,7 +77,7 @@ public sealed partial class MainWindow : Window
             "general" => typeof(GeneralPage),
             _ => typeof(LibraryPage),
         };
-        if (SettingsStore.HasPendingChanges) SettingsStore.Flush();
+        SettingsStore.FlushPending();
         Pages.Navigate(page);
     }
 }

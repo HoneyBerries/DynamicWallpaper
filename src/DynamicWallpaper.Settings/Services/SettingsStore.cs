@@ -45,10 +45,14 @@ internal static class SettingsStore
         }
         catch (Exception e)
         {
-            ErrorLog.Write(e);
+            Log.Write(e.ToString());
             Failed?.Invoke("Could not save your changes: " + e.Message);
         }
     }
 
-    public static bool HasPendingChanges => delay?.IsRunning == true;
+    /// <summary>Saves now only if a change is still waiting for its pause.</summary>
+    public static void FlushPending()
+    {
+        if (delay?.IsRunning == true) Flush();
+    }
 }

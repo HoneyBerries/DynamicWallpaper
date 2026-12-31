@@ -24,8 +24,7 @@ internal static class DesktopTest
                     Bounds = new Rectangle(-32000, -32000, 100, 100),
                 };
                 form.Show();
-                var b = screen.Bounds;
-                ok &= DesktopLayer.Attach(form.Handle, layer, new RectI(b.Left, b.Top, b.Right, b.Bottom));
+                ok &= DesktopLayer.Attach(form.Handle, layer, screen.Bounds.ToRectI());
                 form.Invalidate();
                 forms.Add(form);
             }

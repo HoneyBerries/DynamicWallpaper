@@ -1,20 +1,14 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
-using DynamicWallpaper.App.Desktop;
 
 namespace DynamicWallpaper.App.Players;
 
 /// <summary>Plays video, GIFs and pictures with mpv in its own process.</summary>
-internal sealed class MpvPlayer(string mpvPath, string file, LibraryItem options, int volume) : IPlayer
+internal sealed class MpvPlayer(string mpvPath, string file, LibraryItem options, int volume) : Player
 {
     readonly string pipe = "dynamicwallpaper-mpv-" + Guid.NewGuid().ToString("N");
-    Process? process;
     Task commands = Task.CompletedTask;
-    bool disposed;
-
-    public IntPtr Window { get; private set; }
-    public bool HasExited => process is null || process.HasExited;
 
     public static string? FindMpv()
     {
@@ -23,26 +17,24 @@ internal sealed class MpvPlayer(string mpvPath, string file, LibraryItem options
         return folders.Select(f => Path.Combine(f, "mpv.exe")).FirstOrDefault(File.Exists);
     }
 
-    public async Task<bool> StartAsync(bool paused)
+    public override async Task<bool> StartAsync(bool paused)
     {
         var info = new ProcessStartInfo(mpvPath) { UseShellExecute = false };
         foreach (var arg in Mpv.Arguments(file, pipe, options, volume, paused)) info.ArgumentList.Add(arg);
-        var started = Process.Start(info);
+        var started = Launch(info);
         if (started is null) return false;
-        process = started;
-        JobObject.Add(started);
 
-        for (int i = 0; i < 200 && !disposed && !started.HasExited; i++)
+        for (int i = 0; i < 200 && !Disposed && !started.HasExited; i++)
         {
             Window = FindWindowTitled(pipe);
             if (Window != IntPtr.Zero)
             {
                 await Task.Delay(300); // let mpv finish placing its window before we move it
-                return !disposed;
+                return !Disposed;
             }
             await Task.Delay(50);
         }
-        if (!disposed)
+        if (!Disposed)
             Log.Write($"mpv showed no window for {file}" + (started.HasExited ? $" (exit code {started.ExitCode})" : ""));
         return false;
     }
@@ -59,9 +51,9 @@ internal sealed class MpvPlayer(string mpvPath, string file, LibraryItem options
         return found;
     }
 
-    public void SetPaused(bool paused) => Send(Mpv.SetPause(paused));
+    public override void SetPaused(bool paused) => Send(Mpv.SetPause(paused));
 
-    public void SetMuted(bool muted) => Send(Mpv.SetMute(muted));
+    public override void SetMuted(bool muted) => Send(Mpv.SetMute(muted));
 
     // Commands run one after another so that pause and resume cannot overtake each other.
     void Send(string command) => commands = commands.ContinueWith(_ =>
@@ -78,18 +70,4 @@ internal sealed class MpvPlayer(string mpvPath, string file, LibraryItem options
             Log.Write("mpv command failed: " + e.Message);
         }
     }, TaskScheduler.Default);
-
-    public void Dispose()
-    {
-        disposed = true;
-        if (process is null) return;
-        try
-        {
-            if (!process.HasExited) process.Kill(true);
-            process.WaitForExit(2000);
-        }
-        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { }
-        process.Dispose();
-        process = null;
-    }
 }

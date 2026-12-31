@@ -1,3 +1,4 @@
+using DynamicWallpaper.Core;
 using DynamicWallpaper.Settings.Services;
 using Microsoft.UI.Xaml;
 
@@ -10,10 +11,11 @@ public partial class App : Application
 
     public App()
     {
+        Log.FileName = "settings.log";
         InitializeComponent();
         UnhandledException += (_, e) =>
         {
-            ErrorLog.Write(e.Exception);
+            Log.Write(e.Exception.ToString());
             e.Handled = true;
         };
     }

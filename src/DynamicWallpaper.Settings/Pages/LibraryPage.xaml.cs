@@ -30,7 +30,7 @@ public sealed partial class LibraryPage : Page
 
         foreach (var item in Settings.Library) AddCard(item);
         Gallery.ItemsSource = cards;
-        Empty.Visibility = cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowEmptyHint();
         loading = false;
 
         if (cards.Count > 0 && Environment.GetCommandLineArgs().Contains("--select")) Loaded += (_, _) => Gallery.SelectedIndex = 0;
@@ -47,6 +47,8 @@ public sealed partial class LibraryPage : Page
         return card;
     }
 
+    void ShowEmptyHint() => Empty.Visibility = cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
     void Add(IEnumerable<string> sources)
     {
         WallpaperCard? last = null;
@@ -58,7 +60,7 @@ public sealed partial class LibraryPage : Page
             last = known ? cards.FirstOrDefault(c => c.Item == item) : AddCard(item);
         }
         if (last is null) return;
-        Empty.Visibility = Visibility.Collapsed;
+        ShowEmptyHint();
         Gallery.SelectedItem = last;
         SettingsStore.Changed();
     }
@@ -194,7 +196,7 @@ public sealed partial class LibraryPage : Page
         if (Selected is not { } card) return;
         Settings.Remove(card.Item.Source);
         cards.Remove(card);
-        Empty.Visibility = cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowEmptyHint();
         SettingsStore.Flush();
     }
 }

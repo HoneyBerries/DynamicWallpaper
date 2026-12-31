@@ -13,7 +13,7 @@ internal static class Visibility
         {
             if (!Counts(hwnd)) return true;
             if (DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out RECT r, Marshal.SizeOf<RECT>()) == 0)
-                result.Add(new RectI(r.Left, r.Top, r.Right, r.Bottom));
+                result.Add(r.ToRectI());
             return true;
         }, IntPtr.Zero);
         return result;
@@ -45,7 +45,7 @@ internal static class Visibility
         EnumWindows((hwnd, _) =>
         {
             if (Counts(hwnd) && GetWindowRect(hwnd, out var r)
-                && new RectI(r.Left, r.Top, r.Right, r.Bottom).Intersect(screen).Area > screen.Area / 4)
+                && r.ToRectI().Intersect(screen).Area > screen.Area / 4)
                 names.Add(ClassName(hwnd));
             return names.Count < 12;
         }, IntPtr.Zero);

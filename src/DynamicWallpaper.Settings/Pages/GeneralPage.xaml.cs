@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using DynamicWallpaper.Core;
 using DynamicWallpaper.Settings.Services;
 using Microsoft.UI.Xaml;
@@ -37,7 +36,7 @@ public sealed partial class GeneralPage : Page
     {
         if (loading) return;
         try { Startup.Enabled = StartWithWindows.IsOn; }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException) { ErrorLog.Write(ex); }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException) { Log.Write(ex.ToString()); }
         loading = true;
         StartWithWindows.IsOn = Startup.Enabled; // show what actually happened
         loading = false;
@@ -54,9 +53,5 @@ public sealed partial class GeneralPage : Page
         SettingsStore.Changed();
     }
 
-    void OpenLogs(object sender, RoutedEventArgs e)
-    {
-        Directory.CreateDirectory(ErrorLog.Folder);
-        Process.Start("explorer.exe", $"\"{ErrorLog.Folder}\"")?.Dispose();
-    }
+    void OpenLogs(object sender, RoutedEventArgs e) => Log.OpenFolder();
 }

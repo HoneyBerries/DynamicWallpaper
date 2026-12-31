@@ -53,6 +53,4 @@ public static class Mpv
 
     static string SetProperty(string name, object value) =>
         JsonSerializer.Serialize(new { command = new[] { "set_property", name, value } }) + "\n";
-
-    public static string Quit() => JsonSerializer.Serialize(new { command = new[] { "quit" } }) + "\n";
 }

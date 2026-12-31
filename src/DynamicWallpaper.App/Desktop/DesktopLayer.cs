@@ -66,9 +66,7 @@ internal static class DesktopLayer
             return false;
         }
 
-        var origin = new POINT { X = screen.Left, Y = screen.Top };
-        MapWindowPoints(IntPtr.Zero, layer.Parent, ref origin, 1);
-        SetWindowPos(window, layer.Raised ? layer.IconView : IntPtr.Zero, origin.X, origin.Y, screen.Width, screen.Height,
+        Place(window, layer, screen, layer.Raised ? layer.IconView : IntPtr.Zero,
             SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         FixOrder(window, layer);
         Log.Write($"Desktop: attached {window:X} ({(layer.Raised ? "new" : "classic")} layout) at {screen}");
@@ -94,12 +92,16 @@ internal static class DesktopLayer
     /// <summary>Puts the window back if something (mpv itself, a scaling change) moved or resized it.</summary>
     public static void KeepPlaced(IntPtr window, Layer layer, RectI screen)
     {
-        if (!GetWindowRect(window, out var r)) return;
-        if (r.Left == screen.Left && r.Top == screen.Top && r.Right == screen.Right && r.Bottom == screen.Bottom) return;
+        if (!GetWindowRect(window, out var r) || r.ToRectI() == screen) return;
+        Place(window, layer, screen, IntPtr.Zero, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    }
+
+    // Screen coordinates have to be translated into the parent's.
+    static void Place(IntPtr window, Layer layer, RectI screen, IntPtr after, uint flags)
+    {
         var origin = new POINT { X = screen.Left, Y = screen.Top };
         MapWindowPoints(IntPtr.Zero, layer.Parent, ref origin, 1);
-        SetWindowPos(window, IntPtr.Zero, origin.X, origin.Y, screen.Width, screen.Height,
-            0x0004 /* keep order */ | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        SetWindowPos(window, after, origin.X, origin.Y, screen.Width, screen.Height, flags);
     }
 
     public static bool IsStillAttached(IntPtr window, Layer layer) =>

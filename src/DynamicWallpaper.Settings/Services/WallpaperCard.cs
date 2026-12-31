@@ -61,7 +61,7 @@ public sealed class WallpaperCard(LibraryItem item) : INotifyPropertyChanged
             }
             catch (Exception e)
             {
-                ErrorLog.Write(e);
+                Log.Write(e.ToString());
                 return;
             }
         }

@@ -6,7 +6,7 @@ internal sealed class WallpaperEngine : IDisposable
     sealed class Slot
     {
         public required PlayerSpec Spec;
-        public IPlayer? Player;
+        public Player? Player;
         public bool Starting, Ready, Paused;
         public int Failures;
         public bool? SentMute;
@@ -51,7 +51,9 @@ internal sealed class WallpaperEngine : IDisposable
     {
         foreach (var slot in slots.Where(s => s.Ready))
         {
-            var owner = slots.FirstOrDefault(s => s.Spec.Source == slot.Spec.Source && s.Ready && !s.Paused);
+            // If every copy is paused, keep the first as owner, so that resuming does not double the sound.
+            var copies = slots.Where(s => s.Spec.Source == slot.Spec.Source && s.Ready).ToList();
+            var owner = copies.FirstOrDefault(s => !s.Paused) ?? copies.FirstOrDefault();
             bool mute = muted || (owner is not null && owner != slot);
             if (slot.SentMute == mute) continue;
             slot.SentMute = mute;
@@ -113,9 +115,7 @@ internal sealed class WallpaperEngine : IDisposable
 
         if (slots.Count == 0)
         {
-            timer.Stop();
-            DesktopLayer.Restore(layer);
-            layer = null;
+            StopAll();
             return;
         }
         timer.Start();
@@ -127,7 +127,7 @@ internal sealed class WallpaperEngine : IDisposable
         var source = settings.SourceFor(screen.DeviceName, playlistCurrent);
         if (source is null) return null;
         var item = settings.ItemFor(source);
-        var bounds = ToRect(screen.Bounds);
+        var bounds = screen.Bounds.ToRectI();
         // Only the options that affect this kind of wallpaper, so that others do not restart it.
         return WallpaperSource.Classify(source) == WallpaperKind.Video
             ? new PlayerSpec(screen.DeviceName, source, bounds, item.Volume,
@@ -145,7 +145,7 @@ internal sealed class WallpaperEngine : IDisposable
         var pause = settings.Pause;
         var state = system.Read(pause, manuallyPaused);
         var windows = pause.WhenCovered ? Visibility.OpenWindows() : new List<RectI>();
-        double Covered(Screen s) => Coverage.CoveredFraction(ToRect(s.WorkingArea), windows);
+        double Covered(Screen s) => Coverage.CoveredFraction(s.WorkingArea.ToRectI(), windows);
         // Optionally treat one hidden monitor as all of them hidden.
         bool anyHidden = pause.AllMonitors && Screen.AllScreens.Any(s => Covered(s) >= pause.CoverThreshold);
         bool allPaused = true;
@@ -184,7 +184,7 @@ internal sealed class WallpaperEngine : IDisposable
                 {
                     slot.Paused = reason is not null;
                     Log.Write(slot.Paused
-                        ? $"Pausing {slot.Spec.Monitor}: {reason}; windows: {Visibility.Describe(ToRect(screen.WorkingArea))}"
+                        ? $"Pausing {slot.Spec.Monitor}: {reason}; windows: {Visibility.Describe(screen.WorkingArea.ToRectI())}"
                         : $"Resuming {slot.Spec.Monitor}");
                     player.SetPaused(slot.Paused);
                 }
@@ -204,7 +204,7 @@ internal sealed class WallpaperEngine : IDisposable
     async Task StartAsync(Slot slot)
     {
         slot.Starting = true;
-        IPlayer? player = null;
+        Player? player = null;
         try
         {
             (player, var problem) = PlayerFactory.Create(slot.Spec);
@@ -259,8 +259,6 @@ internal sealed class WallpaperEngine : IDisposable
         DesktopLayer.Restore(layer);
         layer = null;
     }
-
-    static RectI ToRect(Rectangle r) => new(r.Left, r.Top, r.Right, r.Bottom);
 
     public void Dispose()
     {
