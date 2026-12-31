@@ -1,0 +1,46 @@
+<Window x:Class="DynamicWallpaper.Settings.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <NavigationView x:Name="Navigation" PaneDisplayMode="Top" IsSettingsVisible="False" IsBackButtonVisible="Collapsed"
+                    SelectionChanged="PageChanged">
+        <NavigationView.MenuItems>
+            <NavigationViewItem Content="Wallpaper" Tag="wallpaper" />
+            <NavigationViewItem Content="Settings" Tag="settings" />
+        </NavigationView.MenuItems>
+
+        <ScrollViewer>
+            <Grid Padding="24">
+                <StackPanel x:Name="WallpaperPage" Spacing="14">
+                    <ComboBox x:Name="Monitors" Header="Monitor" HorizontalAlignment="Stretch" SelectionChanged="MonitorChanged" />
+                    <TextBox x:Name="Source" Header="Wallpaper" PlaceholderText="Video, picture, .html file, or https:// address" />
+                    <Slider x:Name="Volume" Header="Volume (web pages are just on or off)" Minimum="0" Maximum="100" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Choose file..." Click="ChooseFile" />
+                        <Button Content="Apply" Style="{ThemeResource AccentButtonStyle}" Click="ApplyWallpaper" />
+                        <Button Content="Remove wallpaper" Click="RemoveWallpaper" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel x:Name="SettingsPage" Spacing="10" Visibility="Collapsed">
+                    <TextBlock Text="Pausing" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                    <ToggleSwitch x:Name="Covered" Header="Pause when windows or games hide the wallpaper" />
+                    <Slider x:Name="Threshold" Header="Percent of the screen covered before it counts as hidden" Minimum="50" Maximum="100" StepFrequency="5" />
+                    <ToggleSwitch x:Name="AllMonitors" Header="Pause every monitor when any one is hidden" />
+                    <ToggleSwitch x:Name="Battery" Header="Pause on battery power" />
+                    <TextBlock Text="Startup" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                    <ToggleSwitch x:Name="Startup" Header="Start with Windows" />
+                    <TextBlock Text="Web wallpapers" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                    <ToggleSwitch x:Name="Scripts" Header="Let web pages run scripts (only for pages you trust)" />
+                    <ToggleSwitch x:Name="Internet" Header="Let local web pages use the internet" />
+                    <Button Content="Save settings" Style="{ThemeResource AccentButtonStyle}" Click="SaveSettings" />
+                </StackPanel>
+
+                <InfoBar x:Name="Message" VerticalAlignment="Bottom" />
+            </Grid>
+        </ScrollViewer>
+    </NavigationView>
+</Window>
