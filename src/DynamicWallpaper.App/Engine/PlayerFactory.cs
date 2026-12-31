@@ -12,9 +12,12 @@ internal static class PlayerFactory
         switch (kind)
         {
             case WallpaperKind.Video:
-                return MpvPlayer.FindMpv() is { } mpv
-                    ? (new MpvPlayer(mpv, spec.Source, spec.Options, spec.Volume), null)
-                    : (null, "mpv.exe was not found. Put it in the 'mpv' folder next to DynamicWallpaper.exe (see README).");
+                if (Mpv.Find(AppContext.BaseDirectory) is { } mpv)
+                    return (new MpvPlayer(mpv, spec.Source, spec.Options, spec.Volume), null);
+                // Without mpv the web player shows the common formats itself.
+                return MediaPage.CanShow(spec.Source)
+                    ? (new WebPlayer(spec.Source, spec.Monitor, spec.Volume <= 0, scripts: false, internet: false, media: spec.Options), null)
+                    : (null, "This type of video needs mpv. Put it in the 'mpv' folder next to DynamicWallpaper.exe (see README).");
             case WallpaperKind.WebPage when !WallpaperSource.HasOwnFolder(spec.Source):
                 return (null, "Put the web page in a folder of its own, not directly in a drive, your user folder, Downloads, Desktop or Documents.");
             case WallpaperKind.WebPage or WallpaperKind.WebUrl:

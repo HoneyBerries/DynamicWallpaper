@@ -2,9 +2,32 @@ using System.Diagnostics;
 
 namespace DynamicWallpaper.App.Players;
 
-/// <summary>Shows web pages with the separate DynamicWallpaper.WebPlayer program.</summary>
-internal sealed class WebPlayer(string source, string monitor, bool silent, bool scripts, bool internet) : Player
+/// <summary>
+/// Shows web pages with the separate DynamicWallpaper.WebPlayer program. Given <paramref name="media"/>,
+/// the source is a video or picture and is shown in a page made for it.
+/// </summary>
+internal sealed class WebPlayer(string source, string monitor, bool silent, bool scripts, bool internet, LibraryItem? media = null) : Player
 {
+    // Names of browser profiles held by live players.
+    static readonly HashSet<string> ProfilesInUse = new();
+    string? profile;
+
+    // Players sharing a profile share a browser process, and closing one would then take down the other.
+    // So each live player gets its own, even while the old and new wallpaper of a monitor overlap.
+    string TakeProfile()
+    {
+        var name = new string(monitor.Where(char.IsLetterOrDigit).ToArray());
+        var candidate = name;
+        for (int n = 2; !ProfilesInUse.Add(candidate); n++) candidate = name + "-" + n;
+        return profile = candidate;
+    }
+
+    protected override void Released()
+    {
+        if (profile is not null) ProfilesInUse.Remove(profile);
+        profile = null;
+    }
+
     public override async Task<bool> StartAsync(bool paused)
     {
         var exe = Path.Combine(AppContext.BaseDirectory, "DynamicWallpaper.WebPlayer.exe");
@@ -14,9 +37,18 @@ internal sealed class WebPlayer(string source, string monitor, bool silent, bool
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
         };
-        info.ArgumentList.Add(source);
-        // One browser profile per monitor, so closing one player cannot take down another.
-        info.ArgumentList.Add("--profile=" + new string(monitor.Where(char.IsLetterOrDigit).ToArray()));
+        var name = TakeProfile();
+        if (media is null) info.ArgumentList.Add(source);
+        else
+        {
+            var page = Path.Combine(AppPaths.DataFolder, "pages", name + ".html");
+            Directory.CreateDirectory(Path.GetDirectoryName(page)!);
+            await File.WriteAllTextAsync(page, MediaPage.Build(source, media));
+            info.ArgumentList.Add(page);
+            info.ArgumentList.Add("--media");
+        }
+        info.ArgumentList.Add("--profile=" + name);
+        info.ArgumentList.Add("--thumbnail=" + AppPaths.ThumbnailFile(source));
         info.ArgumentList.Add("--mute"); // unmuted later by SetMuted if this monitor should play sound
         if (scripts) info.ArgumentList.Add("--scripts");
         if (internet) info.ArgumentList.Add("--internet");

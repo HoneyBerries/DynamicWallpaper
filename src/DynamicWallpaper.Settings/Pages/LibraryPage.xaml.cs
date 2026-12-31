@@ -118,6 +118,9 @@ public sealed partial class LibraryPage : Page
         ItemName.Text = card.Item.Name;
         bool video = WallpaperSource.Classify(card.Item.Source) == WallpaperKind.Video;
         VideoOptions.Visibility = video ? Visibility.Visible : Visibility.Collapsed;
+        bool mpv = Mpv.Find(Path.GetDirectoryName(SettingsStore.TrayApp)!) is not null;
+        MpvHint.Visibility = mpv ? Visibility.Collapsed : Visibility.Visible;
+        Speed.IsEnabled = mpv;
         Volume.Header = video ? "Volume" : "Volume (web pages are just on or off)";
         ShowOptions(card.Item);
         ShowStatus();
@@ -138,7 +141,7 @@ public sealed partial class LibraryPage : Page
     {
         if (Selected is not { } card) return;
         Status.Text = Settings.Monitors.TryGetValue(Monitor, out var current) && current == card.Item.Source
-            ? "Showing on this monitor choice."
+            ? "This is the wallpaper here now."
             : Settings.Playlist.Enabled ? "A playlist is running." : "";
     }
 

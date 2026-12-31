@@ -44,8 +44,11 @@ internal static class DesktopLayer
         return null;
     }
 
-    /// <summary>Moves a top-level window behind the icons so that it fills the given screen rectangle.</summary>
-    public static bool Attach(IntPtr window, Layer layer, RectI screen)
+    /// <summary>
+    /// Moves a top-level window behind the icons so that it fills the given screen rectangle.
+    /// On the new layout it can start invisible, ready for <see cref="FadeIn"/>.
+    /// </summary>
+    public static bool Attach(IntPtr window, Layer layer, RectI screen, bool visible = true)
     {
         long style = Style(window);
         style &= ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX);
@@ -56,7 +59,7 @@ internal static class DesktopLayer
         if (layer.Raised) ex |= WS_EX_LAYERED;
         SetWindowLongPtr(window, GWL_EXSTYLE, new IntPtr(ex));
         // The layered style must be set up before parenting.
-        if (layer.Raised && !SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA))
+        if (layer.Raised && !SetLayeredWindowAttributes(window, 0, visible ? (byte)255 : (byte)0, LWA_ALPHA))
             Log.Write($"Desktop: layered attributes failed ({System.Runtime.InteropServices.Marshal.GetLastWin32Error()})");
 
         SetParent(window, layer.Parent);
@@ -71,6 +74,17 @@ internal static class DesktopLayer
         FixOrder(window, layer);
         Log.Write($"Desktop: attached {window:X} ({(layer.Raised ? "new" : "classic")} layout) at {screen}");
         return true;
+    }
+
+    /// <summary>New layout only: fades a window in over whatever is behind it.</summary>
+    public static async Task FadeIn(IntPtr window)
+    {
+        const int steps = 20;
+        for (int step = 1; step <= steps; step++)
+        {
+            SetLayeredWindowAttributes(window, 0, (byte)(255 * step / steps), LWA_ALPHA);
+            await Task.Delay(20);
+        }
     }
 
     /// <summary>On the new layout keep the order: icons, then our windows, then Explorer's wallpaper.</summary>

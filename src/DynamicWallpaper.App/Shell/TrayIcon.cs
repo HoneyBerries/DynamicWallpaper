@@ -8,7 +8,7 @@ internal sealed class TrayIcon : IDisposable
 
     public TrayIcon(Action openSettings, WallpaperEngine engine, Action exit)
     {
-        var menu = new ContextMenuStrip();
+        var menu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = true };
         var open = menu.Items.Add("Open Dynamic Wallpaper", null, (_, _) => openSettings());
         open.Font = new Font(open.Font, FontStyle.Bold);
         menu.Items.Add(new ToolStripSeparator());

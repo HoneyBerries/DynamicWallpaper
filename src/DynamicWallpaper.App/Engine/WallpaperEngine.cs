@@ -7,6 +7,7 @@ internal sealed class WallpaperEngine : IDisposable
     {
         public required PlayerSpec Spec;
         public Player? Player;
+        public Player? Previous; // stays on screen until the new player is ready
         public bool Starting, Ready, Paused;
         public int Failures;
         public bool? SentMute;
@@ -101,13 +102,9 @@ internal sealed class WallpaperEngine : IDisposable
     void Reconcile()
     {
         var wanted = Screen.AllScreens.Select(SpecFor).OfType<PlayerSpec>().ToList();
-        foreach (var slot in slots.Where(s => !wanted.Contains(s.Spec)).ToList())
-        {
-            slot.Player?.Dispose();
-            slots.Remove(slot);
-        }
         // Keep monitor order, so that the sound stays on the first monitor.
-        var ordered = wanted.Select(spec => slots.FirstOrDefault(s => s.Spec == spec) ?? new Slot { Spec = spec }).ToList();
+        var ordered = wanted.Select(spec => slots.FirstOrDefault(s => s.Spec == spec) ?? Replacement(spec)).ToList();
+        foreach (var slot in slots.Except(ordered).ToList()) Close(slot);
         foreach (var slot in ordered) slot.Failures = 0;
         slots.Clear();
         slots.AddRange(ordered);
@@ -120,6 +117,31 @@ internal sealed class WallpaperEngine : IDisposable
         }
         timer.Start();
         Tick();
+    }
+
+    // A new slot takes over whatever its monitor is showing now, to switch without a gap.
+    Slot Replacement(PlayerSpec spec)
+    {
+        var slot = new Slot { Spec = spec };
+        if (slots.FirstOrDefault(s => s.Spec.Monitor == spec.Monitor) is not { } old) return slot;
+        if (old.Ready)
+        {
+            slot.Previous = old.Player;
+            old.Player = null;
+        }
+        else
+        {
+            slot.Previous = old.Previous;
+            old.Previous = null;
+        }
+        slot.Previous?.SetMuted(true);
+        return slot;
+    }
+
+    static void Close(Slot slot)
+    {
+        slot.Player?.Dispose();
+        slot.Previous?.Dispose();
     }
 
     PlayerSpec? SpecFor(Screen screen)
@@ -157,6 +179,7 @@ internal sealed class WallpaperEngine : IDisposable
             var reason = PausePolicy.Reason(state with { CoveredFraction = anyHidden ? 1 : Covered(screen) }, pause);
             allPaused &= reason is not null;
             bool stop = reason is not null && pause.StopInsteadOfPause;
+            if (stop) DropPrevious(slot);
 
             if (slot.Ready)
             {
@@ -210,6 +233,7 @@ internal sealed class WallpaperEngine : IDisposable
             (player, var problem) = PlayerFactory.Create(slot.Spec);
             if (player is null)
             {
+                DropPrevious(slot);
                 slot.Failures = 3;
                 Problem?.Invoke(problem!);
                 return;
@@ -218,7 +242,8 @@ internal sealed class WallpaperEngine : IDisposable
             bool started = await player.StartAsync(paused: false);
             // Settings may have changed while we were waiting.
             if (disposed || !slots.Contains(slot)) { player.Dispose(); return; }
-            if (!started || layer is null || !DesktopLayer.Attach(player.Window, layer, slot.Spec.Bounds))
+            bool fade = slot.Previous is not null && layer is { Raised: true };
+            if (!started || layer is null || !DesktopLayer.Attach(player.Window, layer, slot.Spec.Bounds, visible: !fade))
             {
                 Drop(slot, countFailure: true);
                 if (slot.Failures >= 3) Problem?.Invoke($"Could not show {Path.GetFileName(slot.Spec.Source)}. See the log for details.");
@@ -228,6 +253,10 @@ internal sealed class WallpaperEngine : IDisposable
             slot.StartedAt = DateTime.UtcNow;
             slot.Ready = true;
             SendMute();
+            if (slot.Previous is null) return;
+            await Task.Delay(200); // give the new player time to paint
+            if (fade) await DesktopLayer.FadeIn(player.Window);
+            DropPrevious(slot);
         }
         catch (Exception e)
         {
@@ -240,8 +269,15 @@ internal sealed class WallpaperEngine : IDisposable
         finally { slot.Starting = false; }
     }
 
+    static void DropPrevious(Slot slot)
+    {
+        slot.Previous?.Dispose();
+        slot.Previous = null;
+    }
+
     static void Drop(Slot slot, bool countFailure)
     {
+        DropPrevious(slot);
         slot.Player?.Dispose();
         slot.Player = null;
         slot.Ready = false;
@@ -254,7 +290,7 @@ internal sealed class WallpaperEngine : IDisposable
     void StopAll()
     {
         timer.Stop();
-        foreach (var slot in slots) slot.Player?.Dispose();
+        foreach (var slot in slots) Close(slot);
         slots.Clear();
         DesktopLayer.Restore(layer);
         layer = null;

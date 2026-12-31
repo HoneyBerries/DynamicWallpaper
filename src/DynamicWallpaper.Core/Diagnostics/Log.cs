@@ -7,8 +7,7 @@ public static class Log
 {
     static readonly object Gate = new();
 
-    public static string Folder { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicWallpaper");
+    public static string Folder { get; } = AppPaths.DataFolder;
 
     /// <summary>Each program sharing the folder writes its own file.</summary>
     public static string FileName { get; set; } = "dynamicwallpaper.log";

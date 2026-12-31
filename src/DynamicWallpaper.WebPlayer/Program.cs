@@ -7,7 +7,8 @@ internal static class Program
     {
         if (args.Length == 0) return;
         ApplicationConfiguration.Initialize();
-        var profile = args.FirstOrDefault(a => a.StartsWith("--profile="))?[10..] ?? "default";
-        Application.Run(new PlayerForm(args[0], profile, args.Contains("--mute"), args.Contains("--scripts"), args.Contains("--internet")));
+        string? Value(string name) => args.FirstOrDefault(a => a.StartsWith(name))?[name.Length..];
+        Application.Run(new PlayerForm(args[0], Value("--profile=") ?? "default", Value("--thumbnail="),
+            media: args.Contains("--media"), args.Contains("--mute"), args.Contains("--scripts"), args.Contains("--internet")));
     }
 }

@@ -38,10 +38,16 @@ public sealed class WallpaperCard(LibraryItem item) : INotifyPropertyChanged
 
     public void Renamed() => PropertyChanged?.Invoke(this, new(nameof(Name)));
 
-    /// <summary>Uses the same preview picture File Explorer shows. Web pages keep their icon.</summary>
+    /// <summary>Uses the preview File Explorer shows, or else the one a player saved.</summary>
     public async Task LoadThumbnail()
     {
-        if (WallpaperSource.Classify(Item.Source) != WallpaperKind.Video) return;
+        if (WallpaperSource.Classify(Item.Source) == WallpaperKind.Video && await LoadExplorerThumbnail()) return;
+        var saved = AppPaths.ThumbnailFile(Item.Source);
+        if (File.Exists(saved)) Thumbnail = new BitmapImage(new Uri(saved));
+    }
+
+    async Task<bool> LoadExplorerThumbnail()
+    {
         // Windows may still be making the preview the first time it is asked, so try a few times.
         for (int attempt = 1; attempt <= 4; attempt++)
         {
@@ -49,11 +55,11 @@ public sealed class WallpaperCard(LibraryItem item) : INotifyPropertyChanged
             {
                 var file = await StorageFile.GetFileFromPathAsync(Item.Source);
                 using var preview = await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 320);
-                if (preview is null || preview.Type == ThumbnailType.Icon) return;
+                if (preview is null || preview.Type == ThumbnailType.Icon) return false;
                 var image = new BitmapImage();
                 await image.SetSourceAsync(preview);
                 Thumbnail = image;
-                return;
+                return true;
             }
             catch (System.Runtime.InteropServices.COMException) when (attempt < 4)
             {
@@ -62,8 +68,9 @@ public sealed class WallpaperCard(LibraryItem item) : INotifyPropertyChanged
             catch (Exception e)
             {
                 Log.Write(e.ToString());
-                return;
+                return false;
             }
         }
+        return false;
     }
 }

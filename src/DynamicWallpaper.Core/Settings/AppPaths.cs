@@ -9,6 +9,17 @@ public static class AppPaths
     /// <summary>A second copy of the tray app sets this so that the running one opens its settings.</summary>
     public const string OpenEvent = "DynamicWallpaper.Open";
 
+    /// <summary>Logs, browser profiles and other files that can be recreated.</summary>
+    public static string DataFolder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicWallpaper");
+
+    /// <summary>Where the preview picture of a wallpaper is kept, once a player has made one.</summary>
+    public static string ThumbnailFile(string source)
+    {
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(source.ToLowerInvariant()));
+        return Path.Combine(DataFolder, "thumbnails", Convert.ToHexString(hash, 0, 8) + ".png");
+    }
+
     public static string SettingsFile => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicWallpaper", "settings.json");
 }

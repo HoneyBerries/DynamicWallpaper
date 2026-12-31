@@ -89,8 +89,6 @@ Check ($middle.R -eq 147 -and $middle.G -eq 112 -and $middle.B -eq 219) "colour 
 StopAll
 
 choco install mpv ffmpeg -y --no-progress | Out-Null
-$mpv = Get-ChildItem "$env:ChocolateyInstall\lib\mpv*" -Recurse -Filter mpv.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($mpv) { Copy-Item "$($mpv.DirectoryName)\*" "$App\mpv" -Recurse -Force } else { Note "FAILED: mpv could not be installed" }
 $media = Join-Path (Split-Path $Out) "media"
 New-Item -ItemType Directory -Force $media | Out-Null
 ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -t 5 -pix_fmt yuv420p "$media\bars.mp4"
@@ -114,6 +112,26 @@ function StartApp {
     Check (WaitLog 'Desktop: attached' $before 60) "a player attached to the desktop"
     Start-Sleep 4
 }
+
+# 2a. Without mpv, the web player plays the video itself.
+Configure $video 'System'; StartApp; Desktop; Shot "2a-video-without-mpv"
+Check ((Changes 2) -gt 5) "the video is moving without mpv"
+$paused = LogCount 'Pausing .*paused by you'; $resumed = LogCount 'Resuming'
+[System.Windows.Forms.SendKeys]::SendWait('^%+p')
+Check (WaitLog 'Pausing .*paused by you' $paused 8) "pauses the video without mpv"
+Start-Sleep 3; Shot "2a-paused-without-mpv"
+Check (@(Sample | Sort-Object -Unique).Count -gt 5) "a paused video keeps its picture"
+Check ((Changes 2) -eq 0) "a paused video stands still"
+[System.Windows.Forms.SendKeys]::SendWait('^%+p')
+Check (WaitLog 'Resuming' $resumed 8) "resumes the video without mpv"
+Start-Sleep 2
+Check ((Changes 2) -gt 5) "moving again without mpv"
+Usage
+StopAll
+
+# The rest is done with mpv installed.
+$mpv = Get-ChildItem "$env:ChocolateyInstall\lib\mpv*" -Recurse -Filter mpv.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($mpv) { Copy-Item "$($mpv.DirectoryName)\*" "$App\mpv" -Recurse -Force } else { Note "FAILED: mpv could not be installed" }
 
 # 2 and 3. A video and a web page play behind the icons.
 Configure $video 'System'; StartApp; Desktop; Shot "2-video"

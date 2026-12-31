@@ -10,13 +10,6 @@ internal sealed class MpvPlayer(string mpvPath, string file, LibraryItem options
     readonly string pipe = "dynamicwallpaper-mpv-" + Guid.NewGuid().ToString("N");
     Task commands = Task.CompletedTask;
 
-    public static string? FindMpv()
-    {
-        // Only our own folders: launcher-style installs on PATH start mpv as a second process we cannot track.
-        var folders = new[] { Path.Combine(AppContext.BaseDirectory, "mpv"), AppContext.BaseDirectory };
-        return folders.Select(f => Path.Combine(f, "mpv.exe")).FirstOrDefault(File.Exists);
-    }
-
     public override async Task<bool> StartAsync(bool paused)
     {
         var info = new ProcessStartInfo(mpvPath) { UseShellExecute = false };

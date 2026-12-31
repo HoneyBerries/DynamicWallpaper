@@ -15,7 +15,7 @@ internal sealed class PlayerForm : Form
 
     readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Black };
 
-    public PlayerForm(string source, string profile, bool mute, bool scripts, bool internet)
+    public PlayerForm(string source, string profile, string? thumbnail, bool media, bool mute, bool scripts, bool internet)
     {
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
@@ -28,10 +28,11 @@ internal sealed class PlayerForm : Form
         {
             try
             {
-                await Start(source, profile, mute, scripts, internet);
+                await Start(source, profile, media, mute, scripts, internet);
                 Console.Out.WriteLine($"HWND {Handle.ToInt64()}");
                 Console.Out.Flush();
                 _ = ListenAsync();
+                if (thumbnail is not null) await SaveThumbnail(thumbnail);
             }
             catch (Exception e)
             {
@@ -43,12 +44,13 @@ internal sealed class PlayerForm : Form
 
     protected override bool ShowWithoutActivation => true;
 
-    async Task Start(string source, string profile, bool mute, bool scripts, bool internet)
+    async Task Start(string source, string profile, bool media, bool mute, bool scripts, bool internet)
     {
         muted = mute;
         bool local = !(Uri.TryCreate(source, UriKind.Absolute, out var url) && url.Scheme is "http" or "https");
-        var arguments = "--autoplay-policy=no-user-gesture-required";
-        if (local)
+        // The main app decides when to pause, so the browser must not slow down a page it believes is hidden.
+        var arguments = "--autoplay-policy=no-user-gesture-required --disable-features=CalculateNativeWinOcclusion";
+        if (local && !media)
         {
             var folder = Path.GetDirectoryName(Path.GetFullPath(source))!.ToLowerInvariant();
             var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder));
@@ -93,6 +95,18 @@ internal sealed class PlayerForm : Form
             return;
         }
 
+        if (media)
+        {
+            // Our own page, which may only show the one file it names.
+            web.NavigationStarting += (_, e) =>
+            {
+                if (!e.Uri.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
+            };
+            web.Navigate(new Uri(Path.GetFullPath(source)).AbsoluteUri);
+            await FirstPaint(loaded.Task);
+            return;
+        }
+
         var file = Path.GetFullPath(source);
         web.SetVirtualHostNameToFolderMapping(localHost, Path.GetDirectoryName(file)!, CoreWebView2HostResourceAccessKind.DenyCors);
         web.NavigationStarting += (_, e) =>
@@ -117,6 +131,26 @@ internal sealed class PlayerForm : Form
     {
         await Task.WhenAny(loaded, Task.Delay(10000));
         await Task.Delay(500);
+    }
+
+    // The library shows this for web pages, which Windows cannot make previews of.
+    async Task SaveThumbnail(string path)
+    {
+        if (File.Exists(path)) return;
+        await Task.Delay(3000); // by now the window has its real size and the page has settled
+        if (paused || IsDisposed) return;
+        try
+        {
+            using var picture = new MemoryStream();
+            await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, picture);
+            using var full = Image.FromStream(picture);
+            using var small = new Bitmap(full, 320, Math.Max(1, 320 * full.Height / full.Width));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            small.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or ArgumentException
+            or InvalidOperationException or IOException or UnauthorizedAccessException
+            or System.Runtime.InteropServices.ExternalException) { } // only a preview
     }
 
     bool IsLocal(string address) =>

@@ -26,6 +26,9 @@ internal abstract class Player : IDisposable
     /// <summary>The helper's standard input, if it was redirected and the helper is still ours.</summary>
     protected StreamWriter? Input => process?.StandardInput;
 
+    /// <summary>Called once the helper is gone, to give back anything it was holding.</summary>
+    protected virtual void Released() { }
+
     public void Dispose()
     {
         Disposed = true;
@@ -38,5 +41,6 @@ internal abstract class Player : IDisposable
         catch (Exception e) when (e is InvalidOperationException or Win32Exception or AggregateException) { }
         process.Dispose();
         process = null;
+        Released();
     }
 }

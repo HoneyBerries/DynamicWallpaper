@@ -47,6 +47,8 @@
                     <TextBlock x:Name="Status" Style="{StaticResource Hint}" />
                     <Slider x:Name="Volume" Header="Volume" Minimum="0" Maximum="100" ValueChanged="OptionSlid" />
                     <StackPanel x:Name="VideoOptions" Spacing="10">
+                        <TextBlock x:Name="MpvHint" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="Without mpv, sound is simply on or off and the speed cannot change. See the README to add mpv." />
                         <Slider x:Name="Speed" Header="Speed (percent)" Minimum="25" Maximum="400" StepFrequency="5" ValueChanged="OptionSlid" />
                         <ComboBox x:Name="Fit" Header="Picture size" HorizontalAlignment="Stretch" SelectionChanged="FitChanged">
                             <ComboBoxItem Content="Fill the screen" />
