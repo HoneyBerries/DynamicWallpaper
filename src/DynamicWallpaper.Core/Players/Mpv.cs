@@ -1,10 +1,11 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace DynamicWallpaper.Core;
 
 public static class Mpv
 {
-    public static IReadOnlyList<string> Arguments(string file, string pipeName, int volume, bool startPaused) =>
+    public static IReadOnlyList<string> Arguments(string file, string pipeName, LibraryItem options, int volume, bool startPaused) =>
     [
         $"--title={pipeName}",           // how the app recognises this window
         "--sid=no",
@@ -21,7 +22,13 @@ public static class Mpv
         "--no-window-dragging",
         "--auto-window-resize=no",
         "--keepaspect-window=no",
-        "--panscan=1.0",               // fill the screen, cropping instead of black bars
+        // Fill crops to cover the screen, Fit shows everything, Stretch ignores the shape.
+        $"--panscan={(options.Fit == FitMode.Fill ? "1.0" : "0.0")}",
+        $"--keepaspect={(options.Fit == FitMode.Stretch ? "no" : "yes")}",
+        string.Create(CultureInfo.InvariantCulture, $"--speed={options.Speed:0.##}"),
+        $"--brightness={options.Brightness}",
+        $"--contrast={options.Contrast}",
+        $"--saturation={options.Saturation}",
         "--loop-file=inf",
         "--image-display-duration=inf",
         "--hwdec=auto-safe",
@@ -39,8 +46,12 @@ public static class Mpv
         file,
     ];
 
-    public static string SetPause(bool paused) =>
-        JsonSerializer.Serialize(new { command = new object[] { "set_property", "pause", paused } }) + "\n";
+    public static string SetPause(bool paused) => SetProperty("pause", paused);
+
+    public static string SetMute(bool muted) => SetProperty("mute", muted);
+
+    static string SetProperty(string name, object value) =>
+        JsonSerializer.Serialize(new { command = new[] { "set_property", name, value } }) + "\n";
 
     public static string Quit() => JsonSerializer.Serialize(new { command = new[] { "quit" } }) + "\n";
 }

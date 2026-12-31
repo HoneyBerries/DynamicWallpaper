@@ -1,8 +1,7 @@
 using System.Runtime.InteropServices;
-using DynamicWallpaper.Core;
-using static DynamicWallpaper.App.Native;
+using static DynamicWallpaper.App.Desktop.Native;
 
-namespace DynamicWallpaper.App;
+namespace DynamicWallpaper.App.Desktop;
 
 /// <summary>Works out how much of each monitor is hidden behind other windows.</summary>
 internal static class Visibility

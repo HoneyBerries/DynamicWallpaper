@@ -1,147 +1,83 @@
-using System.Diagnostics;
-using DynamicWallpaper.Core;
+using DynamicWallpaper.Settings.Pages;
+using DynamicWallpaper.Settings.Services;
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Win32;
-using Windows.Storage.Pickers;
 
 namespace DynamicWallpaper.Settings;
 
 public sealed partial class MainWindow : Window
 {
     public const string WindowTitle = "Dynamic Wallpaper";
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
-    sealed record Target(string Key, string Label) { public override string ToString() => Label; }
-
-    readonly AppSettings settings = AppSettings.Load(AppPaths.SettingsFile);
-
-    // The tray app sits one folder above this program.
-    static string TrayApp => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "DynamicWallpaper.exe"));
+    readonly IntPtr hwnd;
 
     public MainWindow()
     {
         InitializeComponent();
         Title = WindowTitle;
-        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "app.ico"));
+        hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        Pickers.Window = hwnd;
+        FitToScreen(1040, 720);
+
+        Root.ActualThemeChanged += (_, _) => ThemeTitleBar();
+        ApplyTheme(SettingsStore.Current.Theme);
+
+        SettingsStore.Failed += message =>
+        {
+            Error.Message = message;
+            Error.IsOpen = true;
+        };
+        Closed += (_, _) => { if (SettingsStore.HasPendingChanges) SettingsStore.Flush(); };
+
+        // "--page name" opens a particular page.
+        var args = Environment.GetCommandLineArgs();
+        int at = Array.IndexOf(args, "--page");
+        var wanted = at >= 0 && at + 1 < args.Length ? args[at + 1] : "library";
+        Navigation.SelectedItem = Navigation.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => (string)i.Tag == wanted)
+                                  ?? Navigation.MenuItems[0];
+    }
+
+    /// <summary>"System", "Light" or "Dark".</summary>
+    public void ApplyTheme(string theme)
+    {
+        Root.RequestedTheme = theme switch
+        {
+            "Light" => ElementTheme.Light,
+            "Dark" => ElementTheme.Dark,
+            _ => ElementTheme.Default,
+        };
+        ThemeTitleBar();
+    }
+
+    // The title bar is drawn by Windows, so it has to be told about the theme separately.
+    void ThemeTitleBar()
+    {
+        int dark = Root.ActualTheme == ElementTheme.Dark ? 1 : 0;
+        Native.DwmSetWindowAttribute(hwnd, 20 /* immersive dark mode */, ref dark, sizeof(int));
+    }
+
+    // Sized for the screen's scaling, but never larger than the space above the taskbar.
+    void FitToScreen(int width, int height)
+    {
         double scale = Native.GetDpiForWindow(hwnd) / 96.0;
-        AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(640 * scale), (int)(760 * scale)));
-
-        Monitors.Items.Add(new Target(AppSettings.AllMonitors, "All monitors"));
-        int n = 1;
-        foreach (var m in Native.Monitors())
-            Monitors.Items.Add(new Target(m.Device,
-                $"Monitor {n++} ({m.Monitor.Right - m.Monitor.Left}x{m.Monitor.Bottom - m.Monitor.Top}{((m.Flags & 1) != 0 ? ", main" : "")})"));
-        Monitors.SelectedIndex = 0;
-
-        Covered.IsOn = settings.PauseWhenCovered;
-        Threshold.Value = Math.Round(settings.CoverThreshold * 100);
-        AllMonitors.IsOn = settings.PauseAllMonitors;
-        Battery.IsOn = settings.PauseOnBattery;
-        Scripts.IsOn = settings.AllowWebScripts;
-        Internet.IsOn = settings.AllowWebInternet;
-        using (var key = Registry.CurrentUser.OpenSubKey(RunKey))
-            Startup.IsOn = key?.GetValue("DynamicWallpaper") is not null;
-        Navigation.SelectedItem = Navigation.MenuItems[0];
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        int w = Math.Min((int)(width * scale), area.Width), h = Math.Min((int)(height * scale), area.Height);
+        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
     }
 
     void PageChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        bool wallpaper = (args.SelectedItem as NavigationViewItem)?.Tag as string != "settings";
-        WallpaperPage.Visibility = wallpaper ? Visibility.Visible : Visibility.Collapsed;
-        SettingsPage.Visibility = wallpaper ? Visibility.Collapsed : Visibility.Visible;
-        Message.IsOpen = false;
-    }
-
-    string Key => ((Target)Monitors.SelectedItem).Key;
-
-    void MonitorChanged(object sender, SelectionChangedEventArgs e)
-    {
-        settings.Monitors.TryGetValue(Key, out var w);
-        Source.Text = w?.Source ?? "";
-        Volume.Value = Math.Clamp(w?.Volume ?? 0, 0, 100);
-    }
-
-    async void ChooseFile(object sender, RoutedEventArgs e)
-    {
-        try
+        var page = (args.SelectedItem as NavigationViewItem)?.Tag switch
         {
-            var picker = new FileOpenPicker();
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-            foreach (var extension in WallpaperSource.VideoExtensions.Concat([".html", ".htm"]))
-                picker.FileTypeFilter.Add(extension);
-            var file = await picker.PickSingleFileAsync();
-            if (file is not null) Source.Text = file.Path;
-        }
-        catch (Exception ex) { Show("Could not open the file picker: " + ex.Message, InfoBarSeverity.Error); }
-    }
-
-    void ApplyWallpaper(object sender, RoutedEventArgs e)
-    {
-        var value = Source.Text.Trim().Trim('"');
-        if (WallpaperSource.Classify(value) == WallpaperKind.Unknown)
-        {
-            Show("Choose a video, a picture, an .html file or a web address.", InfoBarSeverity.Warning);
-            return;
-        }
-        SetWallpaper(value);
-    }
-
-    void RemoveWallpaper(object sender, RoutedEventArgs e)
-    {
-        Source.Text = "";
-        SetWallpaper("");
-    }
-
-    void SetWallpaper(string value)
-    {
-        // Choosing or removing for "All monitors" replaces the per-monitor choices.
-        if (Key == AppSettings.AllMonitors) settings.Monitors.Clear();
-        else settings.Monitors.Remove(Key);
-        if (value.Length > 0) settings.Monitors[Key] = new MonitorWallpaper { Source = value, Volume = (int)Volume.Value };
-        Save();
-    }
-
-    void SaveSettings(object sender, RoutedEventArgs e)
-    {
-        settings.PauseWhenCovered = Covered.IsOn;
-        settings.CoverThreshold = Threshold.Value / 100;
-        settings.PauseAllMonitors = AllMonitors.IsOn;
-        settings.PauseOnBattery = Battery.IsOn;
-        settings.AllowWebScripts = Scripts.IsOn;
-        settings.AllowWebInternet = Internet.IsOn;
-        try
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (Startup.IsOn) key.SetValue("DynamicWallpaper", $"\"{TrayApp}\" --background");
-            else key.DeleteValue("DynamicWallpaper", false);
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            Show("Could not change the startup setting: " + ex.Message, InfoBarSeverity.Error);
-            return;
-        }
-        Save();
-    }
-
-    void Save()
-    {
-        try
-        {
-            settings.Save(AppPaths.SettingsFile);
-            if (EventWaitHandle.TryOpenExisting(AppPaths.ReloadEvent, out var reload))
-                using (reload) reload.Set();
-            else if (File.Exists(TrayApp))
-                Process.Start(TrayApp, "--background")?.Dispose();
-            Show("Saved.", InfoBarSeverity.Success);
-        }
-        catch (Exception ex) { Show("Could not save: " + ex.Message, InfoBarSeverity.Error); }
-    }
-
-    void Show(string text, InfoBarSeverity severity)
-    {
-        Message.Message = text;
-        Message.Severity = severity;
-        Message.IsOpen = true;
+            "playlist" => typeof(PlaylistPage),
+            "performance" => typeof(PerformancePage),
+            "general" => typeof(GeneralPage),
+            _ => typeof(LibraryPage),
+        };
+        if (SettingsStore.HasPendingChanges) SettingsStore.Flush();
+        Pages.Navigate(page);
     }
 }

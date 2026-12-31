@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace DynamicWallpaper.App;
+namespace DynamicWallpaper.App.Players;
 
 /// <summary>Makes Windows close the player processes if the main app exits or crashes.</summary>
 internal static class JobObject

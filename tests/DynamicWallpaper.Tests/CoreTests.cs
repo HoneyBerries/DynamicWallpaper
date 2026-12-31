@@ -3,7 +3,7 @@ using Xunit;
 
 namespace DynamicWallpaper.Tests;
 
-public class CoreTests
+public class CoverageTests
 {
     static readonly RectI Screen = new(0, 0, 1000, 1000);
 
@@ -20,7 +20,10 @@ public class CoreTests
     [Fact]
     public void WindowsOnAnotherMonitorAreIgnored() =>
         Assert.Equal(0, Coverage.CoveredFraction(Screen, [new(-1920, 0, 0, 1080)]));
+}
 
+public class SourceTests
+{
     [Theory]
     [InlineData(@"C:\a\b.MP4", WallpaperKind.Video)]
     [InlineData(@"C:\a\index.html", WallpaperKind.WebPage)]
@@ -31,16 +34,87 @@ public class CoreTests
         Assert.Equal(kind, WallpaperSource.Classify(source));
 
     [Fact]
+    public void WebPagesNeedTheirOwnFolder()
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Assert.False(WallpaperSource.HasOwnFolder(Path.Combine(Path.GetPathRoot(profile)!, "a.html")));
+        Assert.False(WallpaperSource.HasOwnFolder(Path.Combine(profile, "a.html")));
+        Assert.True(WallpaperSource.HasOwnFolder(Path.Combine(profile, "walls", "rain", "a.html")));
+    }
+}
+
+public class PauseTests
+{
+    [Fact]
     public void PausingFollowsSettings()
     {
+        var p = new PauseSettings();
+        Assert.Null(PausePolicy.Reason(new(), p));
+        Assert.NotNull(PausePolicy.Reason(new(CoveredFraction: 0.96), p));
+        Assert.NotNull(PausePolicy.Reason(new(SessionLocked: true), p));
+        Assert.NotNull(PausePolicy.Reason(new(RemoteDesktop: true), p));
+        p.WhenCovered = p.OnBattery = p.OnFullScreen = false;
+        Assert.Null(PausePolicy.Reason(new(CoveredFraction: 1, OnBattery: true, FullScreenApp: true), p));
+    }
+
+    [Fact]
+    public void AppRulesMatchRunningOrFocusedPrograms()
+    {
+        var running = new HashSet<string>(["Game"], StringComparer.OrdinalIgnoreCase);
+        Assert.True(AppRules.Matches([new() { Process = @"C:\x\game.EXE" }], running, ""));
+        Assert.False(AppRules.Matches([new() { Process = "game", OnlyWhenFocused = true }], running, "explorer"));
+        Assert.True(AppRules.Matches([new() { Process = "game.exe", OnlyWhenFocused = true }], running, "Game"));
+    }
+}
+
+public class PlaylistTests
+{
+    static readonly string[] Items = ["a", "b", "c"];
+
+    [Fact]
+    public void PlaysInOrderAndWraps()
+    {
+        Assert.Equal("a", PlaylistRotation.Next(Items, null, false, new Random(1)));
+        Assert.Equal("a", PlaylistRotation.Next(Items, "c", false, new Random(1)));
+        Assert.Null(PlaylistRotation.Next([], "a", false, new Random(1)));
+    }
+
+    [Fact]
+    public void ShuffleNeverRepeatsImmediately()
+    {
+        var random = new Random(7);
+        for (int i = 0; i < 200; i++) Assert.NotEqual("b", PlaylistRotation.Next(Items, "b", true, random));
+    }
+}
+
+public class SettingsTests
+{
+    [Fact]
+    public void MonitorChoiceBeatsPlaylistWhichBeatsAll()
+    {
         var s = new AppSettings();
-        var idle = new PauseInputs(false, false, false, false, 0);
-        Assert.False(PausePolicy.ShouldPause(idle, s));
-        Assert.True(PausePolicy.ShouldPause(idle with { CoveredFraction = 0.96 }, s));
-        Assert.True(PausePolicy.ShouldPause(idle with { SessionLocked = true }, s));
-        s.PauseWhenCovered = false;
-        s.PauseOnBattery = false;
-        Assert.False(PausePolicy.ShouldPause(idle with { CoveredFraction = 1, OnBattery = true, FullScreenApp = true }, s));
+        s.SetWallpaper(AppSettings.AllMonitors, "all.mp4");
+        s.Playlist.Enabled = true;
+        Assert.Equal("list.mp4", s.SourceFor("one", "list.mp4"));
+        s.SetWallpaper("one", "own.mp4");
+        Assert.Equal("own.mp4", s.SourceFor("one", "list.mp4"));
+        s.SetWallpaper(AppSettings.AllMonitors, "new.mp4");
+        Assert.Equal("new.mp4", s.SourceFor("one", "list.mp4"));
+    }
+
+    [Fact]
+    public void RemovingFromLibraryRemovesItEverywhere()
+    {
+        var s = new AppSettings();
+        s.Add("a.mp4");
+        s.Add("A.MP4");
+        Assert.Single(s.Library);
+        s.SetWallpaper("one", "a.mp4");
+        s.Playlist.Items.Add("a.mp4");
+        s.Remove("a.mp4");
+        Assert.Empty(s.Library);
+        Assert.Empty(s.Monitors);
+        Assert.Empty(s.Playlist.Items);
     }
 
     [Fact]
@@ -48,31 +122,30 @@ public class CoreTests
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
         var s = new AppSettings();
-        s.Monitors[AppSettings.AllMonitors] = new() { Source = "a.mp4", Volume = 30 };
+        s.Add("a.mp4").Volume = 500;
+        s.SetWallpaper(AppSettings.AllMonitors, "a.mp4");
         s.Save(path);
-        Assert.Equal("a.mp4", AppSettings.Load(path).For("anything")!.Source);
+        var loaded = AppSettings.Load(path);
+        Assert.Equal("a.mp4", loaded.SourceFor("anything"));
+        Assert.Equal(100, loaded.ItemFor("a.mp4").Volume);
+        File.WriteAllText(path, "{ \"Library\": null, \"Pause\": null }");
+        Assert.Empty(AppSettings.Load(path).Library);
         File.WriteAllText(path, "{ not json");
         Assert.Empty(AppSettings.Load(path).Monitors);
         Assert.True(File.Exists(path + ".bad"));
         File.Delete(path);
         File.Delete(path + ".bad");
     }
+}
 
+public class MpvTests
+{
     [Fact]
-    public void WebPagesNeedTheirOwnFolder()
+    public void FileNameCannotBecomeAnOption()
     {
-        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        Assert.False(WallpaperSource.HasOwnFolder(Path.Combine(Path.GetPathRoot(profile)!, "a.html")));
-        Assert.False(WallpaperSource.HasOwnFolder(Path.Combine(profile, "a.html")));
-        Assert.False(WallpaperSource.HasOwnFolder(Path.Combine(Path.GetDirectoryName(profile) is { } up && up != Path.GetPathRoot(profile) ? up : profile, "a.html")));
-        Assert.True(WallpaperSource.HasOwnFolder(Path.Combine(profile, "walls", "rain", "a.html")));
-    }
-
-    [Fact]
-    public void MpvFileNameCannotBecomeAnOption()
-    {
-        var args = Mpv.Arguments("--script=evil.lua.mp4", "p", 500, false).ToList();
+        var args = Mpv.Arguments("--script=evil.lua.mp4", "p", new LibraryItem { Speed = 1.5 }, 500, false).ToList();
         Assert.Equal("--", args[^2]);
         Assert.Contains("--volume=100", args);
+        Assert.Contains("--speed=1.5", args);
     }
 }

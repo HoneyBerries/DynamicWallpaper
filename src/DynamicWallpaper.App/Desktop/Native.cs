@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace DynamicWallpaper.App;
+namespace DynamicWallpaper.App.Desktop;
 
 internal static class Native
 {

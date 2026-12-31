@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace DynamicWallpaper.Settings;
+namespace DynamicWallpaper.Settings.Services;
 
 internal static class Native
 {
@@ -21,6 +21,8 @@ internal static class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string? cls, string? title);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int command);
+    [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
 
     /// <summary>Monitors with the same device names the tray app uses.</summary>

@@ -144,6 +144,11 @@ internal sealed class PlayerForm : Form
             {
                 if (line == "pause") await PauseAsync();
                 else if (line == "resume") Resume();
+                else if (line is "mute" or "unmute")
+                {
+                    muted = line == "mute";
+                    if (!paused) view.CoreWebView2.IsMuted = muted;
+                }
             }
         }
         finally { Close(); } // the main app has gone, or the browser can no longer be controlled

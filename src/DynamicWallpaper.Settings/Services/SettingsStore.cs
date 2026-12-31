@@ -1,0 +1,54 @@
+using System.Diagnostics;
+using DynamicWallpaper.Core;
+using Microsoft.UI.Dispatching;
+
+namespace DynamicWallpaper.Settings.Services;
+
+/// <summary>The one copy of the settings that every page edits. Changes are saved shortly after they are made.</summary>
+internal static class SettingsStore
+{
+    static DispatcherQueueTimer? delay;
+
+    public static AppSettings Current { get; } = AppSettings.Load(AppPaths.SettingsFile);
+
+    /// <summary>Raised with a message when saving fails.</summary>
+    public static event Action<string>? Failed;
+
+    // The tray app sits one folder above this program.
+    public static string TrayApp => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "DynamicWallpaper.exe"));
+
+    /// <summary>Saves after a short pause, so that dragging a slider does not save dozens of times.</summary>
+    public static void Changed()
+    {
+        if (delay is null)
+        {
+            delay = DispatcherQueue.GetForCurrentThread().CreateTimer();
+            delay.Interval = TimeSpan.FromMilliseconds(400);
+            delay.IsRepeating = false;
+            delay.Tick += (_, _) => Flush();
+        }
+        delay.Stop();
+        delay.Start();
+    }
+
+    /// <summary>Saves now and tells the tray app, starting it if it is not running.</summary>
+    public static void Flush()
+    {
+        delay?.Stop();
+        try
+        {
+            Current.Save(AppPaths.SettingsFile);
+            if (EventWaitHandle.TryOpenExisting(AppPaths.ReloadEvent, out var reload))
+                using (reload) reload.Set();
+            else if (File.Exists(TrayApp))
+                Process.Start(TrayApp, "--background")?.Dispose();
+        }
+        catch (Exception e)
+        {
+            ErrorLog.Write(e);
+            Failed?.Invoke("Could not save your changes: " + e.Message);
+        }
+    }
+
+    public static bool HasPendingChanges => delay?.IsRunning == true;
+}

@@ -1,13 +1,12 @@
-using DynamicWallpaper.Core;
-using static DynamicWallpaper.App.Native;
+using static DynamicWallpaper.App.Desktop.Native;
 
-namespace DynamicWallpaper.App;
+namespace DynamicWallpaper.App.Desktop;
 
 /// <summary>
 /// Puts a window behind the desktop icons. This relies on undocumented Explorer behaviour,
 /// so all of it is kept in this one file.
 /// </summary>
-internal static class Desktop
+internal static class DesktopLayer
 {
     /// <summary>The window we parented to, plus what is needed to keep the order right.</summary>
     public sealed record Layer(IntPtr Parent, IntPtr IconView, bool Raised);

@@ -1,4 +1,4 @@
-namespace DynamicWallpaper.App;
+namespace DynamicWallpaper.App.Diagnostics;
 
 internal static class Log
 {

@@ -1,3 +1,4 @@
+using DynamicWallpaper.Settings.Services;
 using Microsoft.UI.Xaml;
 
 namespace DynamicWallpaper.Settings;
@@ -5,20 +6,30 @@ namespace DynamicWallpaper.Settings;
 public partial class App : Application
 {
     static Mutex? single;
-    Window? window;
+    public static MainWindow? MainWindow { get; private set; }
 
-    public App() => InitializeComponent();
+    public App()
+    {
+        InitializeComponent();
+        UnhandledException += (_, e) =>
+        {
+            ErrorLog.Write(e.Exception);
+            e.Handled = true;
+        };
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         single = new Mutex(true, "DynamicWallpaper.Settings.SingleInstance", out bool first);
         if (!first)
         {
-            Native.SetForegroundWindow(Native.FindWindow(null, MainWindow.WindowTitle));
+            var existing = Native.FindWindow(null, MainWindow.WindowTitle);
+            Native.ShowWindow(existing, 9); // restore if minimised
+            Native.SetForegroundWindow(existing);
             Exit();
             return;
         }
-        window = new MainWindow();
-        window.Activate();
+        MainWindow = new MainWindow();
+        MainWindow.Activate();
     }
 }

@@ -1,0 +1,27 @@
+<Page x:Class="DynamicWallpaper.Settings.Pages.GeneralPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <StackPanel Padding="24,16" Spacing="10" MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Text="General" Style="{StaticResource PageTitle}" />
+            <ComboBox x:Name="Theme" Header="Theme" MinWidth="220" SelectionChanged="ThemeChanged">
+                <ComboBoxItem Content="Same as Windows" Tag="System" />
+                <ComboBoxItem Content="Light" Tag="Light" />
+                <ComboBoxItem Content="Dark" Tag="Dark" />
+            </ComboBox>
+            <ToggleSwitch x:Name="StartWithWindows" Header="Start with Windows" Toggled="StartupToggled" />
+            <ToggleSwitch x:Name="TrayIcon" Header="Show the icon near the clock" Toggled="Changed" />
+            <TextBlock Text="With the icon hidden, run Dynamic Wallpaper again to open this window." Style="{StaticResource Hint}" />
+            <ToggleSwitch x:Name="Hotkeys" Header="Keyboard shortcuts" Toggled="Changed" />
+            <TextBlock Text="Ctrl+Alt+P pause, Ctrl+Alt+M mute, Ctrl+Alt+N next wallpaper" Style="{StaticResource Hint}" />
+            <ToggleSwitch x:Name="Mute" Header="Mute all wallpapers" Toggled="Changed" />
+
+            <TextBlock Text="Web wallpapers" Style="{StaticResource SectionTitle}" />
+            <ToggleSwitch x:Name="Scripts" Header="Let web pages run scripts (only for pages you trust)" Toggled="Changed" />
+            <ToggleSwitch x:Name="Internet" Header="Let local web pages use the internet" Toggled="Changed" />
+
+            <TextBlock Text="Help" Style="{StaticResource SectionTitle}" />
+            <Button Content="Open log folder" Click="OpenLogs" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

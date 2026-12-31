@@ -1,13 +1,11 @@
-using DynamicWallpaper.Core;
-
-namespace DynamicWallpaper.App;
+namespace DynamicWallpaper.App.Diagnostics;
 
 /// <summary>Test 1: a plain coloured window behind the icons, with no video or web parts involved.</summary>
 internal static class DesktopTest
 {
     public static void Run()
     {
-        var layer = Desktop.FindLayer();
+        var layer = DesktopLayer.FindLayer();
         var forms = new List<Form>();
         var colours = new[] { Color.MediumPurple, Color.Teal, Color.Coral, Color.SteelBlue };
         bool ok = layer is not null;
@@ -27,7 +25,7 @@ internal static class DesktopTest
                 };
                 form.Show();
                 var b = screen.Bounds;
-                ok &= Desktop.Attach(form.Handle, layer, new RectI(b.Left, b.Top, b.Right, b.Bottom));
+                ok &= DesktopLayer.Attach(form.Handle, layer, new RectI(b.Left, b.Top, b.Right, b.Bottom));
                 form.Invalidate();
                 forms.Add(form);
             }
@@ -40,6 +38,6 @@ internal static class DesktopTest
             MessageBoxDefaultButton.Button1);
 
         foreach (var form in forms) form.Dispose();
-        Desktop.Restore(layer);
+        DesktopLayer.Restore(layer);
     }
 }

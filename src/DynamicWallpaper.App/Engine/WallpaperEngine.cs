@@ -1,0 +1,248 @@
+namespace DynamicWallpaper.App.Engine;
+
+/// <summary>Keeps one player per monitor running, attached and paused when it should be. Runs on the UI thread.</summary>
+internal sealed class WallpaperEngine : IDisposable
+{
+    sealed class Slot
+    {
+        public required PlayerSpec Spec;
+        public IPlayer? Player;
+        public bool Starting, Ready, Paused;
+        public int Failures;
+        public DateTime RetryAfter, StartedAt;
+    }
+
+    readonly List<Slot> slots = new();
+    readonly System.Windows.Forms.Timer timer = new() { Interval = 500 };
+    readonly SystemState system = new();
+    readonly Random random = new();
+    DesktopLayer.Layer? layer;
+    AppSettings settings = new();
+    string? playlistCurrent;
+    DateTime nextChange;
+    bool disposed, muted, manuallyPaused;
+
+    public event Action<string>? Problem;
+
+    public WallpaperEngine()
+    {
+        timer.Tick += (_, _) => Tick();
+    }
+
+    public bool ManuallyPaused
+    {
+        get => manuallyPaused;
+        set { manuallyPaused = value; if (timer.Enabled) Tick(); }
+    }
+
+    public bool Muted
+    {
+        get => muted;
+        set
+        {
+            muted = value;
+            foreach (var slot in slots.Where(s => s.Ready)) slot.Player!.SetMuted(IsMuted(slot));
+        }
+    }
+
+    // The same file on several monitors must not play its sound several times.
+    bool IsMuted(Slot slot) => muted || slots.FindIndex(s => s.Spec.Source == slot.Spec.Source) != slots.IndexOf(slot);
+
+    /// <summary>Uses new settings, restarting only the players that are affected.</summary>
+    public void Apply(AppSettings newSettings)
+    {
+        settings = newSettings;
+        muted = settings.MuteAll;
+        var playlist = settings.Playlist;
+        if (!playlist.Enabled || playlist.Items.Count == 0) playlistCurrent = null;
+        else if (playlistCurrent is null || !playlist.Items.Contains(playlistCurrent, StringComparer.OrdinalIgnoreCase))
+        {
+            playlistCurrent = PlaylistRotation.Next(playlist.Items, null, playlist.Shuffle, random);
+        }
+        nextChange = DateTime.UtcNow.AddMinutes(playlist.IntervalMinutes);
+        Reconcile();
+    }
+
+    public void NextWallpaper()
+    {
+        var playlist = settings.Playlist;
+        if (!playlist.Enabled) return;
+        playlistCurrent = PlaylistRotation.Next(playlist.Items, playlistCurrent, playlist.Shuffle, random);
+        nextChange = DateTime.UtcNow.AddMinutes(playlist.IntervalMinutes);
+        Reconcile();
+    }
+
+    /// <summary>Closes every player and starts again, after Explorer restarts or on request.</summary>
+    public void Restart()
+    {
+        StopAll();
+        Reconcile();
+    }
+
+    void Reconcile()
+    {
+        var wanted = Screen.AllScreens.Select(SpecFor).OfType<PlayerSpec>().ToList();
+        foreach (var slot in slots.Where(s => !wanted.Contains(s.Spec)).ToList())
+        {
+            slot.Player?.Dispose();
+            slots.Remove(slot);
+        }
+        // Keep monitor order, so that the sound stays on the first monitor.
+        var ordered = wanted.Select(spec => slots.FirstOrDefault(s => s.Spec == spec) ?? new Slot { Spec = spec }).ToList();
+        foreach (var slot in ordered) slot.Failures = 0;
+        slots.Clear();
+        slots.AddRange(ordered);
+        foreach (var slot in slots.Where(s => s.Ready)) slot.Player!.SetMuted(IsMuted(slot));
+
+        if (slots.Count == 0)
+        {
+            timer.Stop();
+            DesktopLayer.Restore(layer);
+            layer = null;
+            return;
+        }
+        timer.Start();
+        Tick();
+    }
+
+    PlayerSpec? SpecFor(Screen screen)
+    {
+        var source = settings.SourceFor(screen.DeviceName, playlistCurrent);
+        if (source is null) return null;
+        var item = settings.ItemFor(source);
+        return new PlayerSpec(screen.DeviceName, source, ToRect(screen.Bounds), item.Volume,
+            item.Speed, item.Fit, item.Brightness, item.Contrast, item.Saturation,
+            settings.AllowWebScripts, settings.AllowWebInternet);
+    }
+
+    void Tick()
+    {
+        if (disposed) return;
+        layer ??= DesktopLayer.FindLayer();
+        if (layer is null) return;
+
+        var pause = settings.Pause;
+        var state = system.Read(pause, manuallyPaused);
+        var windows = pause.WhenCovered ? Visibility.OpenWindows() : new List<RectI>();
+        double Covered(Screen s) => Coverage.CoveredFraction(ToRect(s.WorkingArea), windows);
+        // Optionally treat one hidden monitor as all of them hidden.
+        bool anyHidden = pause.AllMonitors && Screen.AllScreens.Any(s => Covered(s) >= pause.CoverThreshold);
+        bool allPaused = true;
+
+        foreach (var slot in slots.ToList())
+        {
+            var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == slot.Spec.Monitor);
+            if (screen is null) continue;
+            var reason = PausePolicy.Reason(state with { CoveredFraction = anyHidden ? 1 : Covered(screen) }, pause);
+            allPaused &= reason is not null;
+            bool stop = reason is not null && pause.StopInsteadOfPause;
+
+            if (slot.Ready)
+            {
+                var player = slot.Player!;
+                if (player.HasExited || !DesktopLayer.IsStillAttached(player.Window, layer))
+                {
+                    Log.Write($"Player on {slot.Spec.Monitor} was lost; restarting");
+                    Drop(slot, countFailure: DateTime.UtcNow - slot.StartedAt < TimeSpan.FromMinutes(1));
+                    if (slot.Failures >= 3) Problem?.Invoke($"{Path.GetFileName(slot.Spec.Source)} keeps stopping. See the log for details.");
+                    layer = DesktopLayer.FindLayer();
+                    if (layer is null) return;
+                    continue;
+                }
+                if (stop)
+                {
+                    Log.Write($"Stopping {slot.Spec.Monitor}: {reason}");
+                    Drop(slot, countFailure: false);
+                    continue;
+                }
+                if (layer.Raised && !Native.IsWindow(layer.IconView)) layer = DesktopLayer.FindLayer();
+                if (layer is null) return;
+                DesktopLayer.KeepPlaced(player.Window, layer, slot.Spec.Bounds);
+                DesktopLayer.FixOrder(player.Window, layer);
+                if ((reason is not null) != slot.Paused)
+                {
+                    slot.Paused = reason is not null;
+                    Log.Write(slot.Paused
+                        ? $"Pausing {slot.Spec.Monitor}: {reason}; windows: {Visibility.Describe(ToRect(screen.WorkingArea))}"
+                        : $"Resuming {slot.Spec.Monitor}");
+                    player.SetPaused(slot.Paused);
+                }
+            }
+            else if (!stop && !slot.Starting && slot.Failures < 3 && DateTime.UtcNow >= slot.RetryAfter)
+            {
+                _ = StartAsync(slot);
+            }
+        }
+
+        // The playlist waits while nobody can see it.
+        if (settings.Playlist.Enabled && !allPaused && DateTime.UtcNow >= nextChange) NextWallpaper();
+    }
+
+    async Task StartAsync(Slot slot)
+    {
+        slot.Starting = true;
+        IPlayer? player = null;
+        try
+        {
+            (player, var problem) = PlayerFactory.Create(slot.Spec);
+            if (player is null)
+            {
+                slot.Failures = 3;
+                Problem?.Invoke(problem!);
+                return;
+            }
+            slot.Player = player;
+            bool started = await player.StartAsync(paused: false);
+            // Settings may have changed while we were waiting.
+            if (disposed || !slots.Contains(slot)) { player.Dispose(); return; }
+            if (!started || layer is null || !DesktopLayer.Attach(player.Window, layer, slot.Spec.Bounds))
+            {
+                Drop(slot, countFailure: true);
+                if (slot.Failures >= 3) Problem?.Invoke($"Could not show {Path.GetFileName(slot.Spec.Source)}. See the log for details.");
+                return;
+            }
+            slot.Paused = false;
+            slot.StartedAt = DateTime.UtcNow;
+            slot.Ready = true;
+            if (IsMuted(slot)) player.SetMuted(true);
+        }
+        catch (Exception e)
+        {
+            Log.Write("Start failed: " + e);
+            player?.Dispose();
+            if (disposed || !slots.Contains(slot)) return;
+            Drop(slot, countFailure: true);
+            Problem?.Invoke("Could not start the wallpaper: " + e.Message);
+        }
+        finally { slot.Starting = false; }
+    }
+
+    static void Drop(Slot slot, bool countFailure)
+    {
+        slot.Player?.Dispose();
+        slot.Player = null;
+        slot.Ready = false;
+        slot.Failures = countFailure ? slot.Failures + 1 : 0;
+        slot.RetryAfter = DateTime.UtcNow.AddSeconds(2);
+    }
+
+    void StopAll()
+    {
+        timer.Stop();
+        foreach (var slot in slots) slot.Player?.Dispose();
+        slots.Clear();
+        DesktopLayer.Restore(layer);
+        layer = null;
+    }
+
+    static RectI ToRect(Rectangle r) => new(r.Left, r.Top, r.Right, r.Bottom);
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        StopAll();
+        system.Dispose();
+        timer.Dispose();
+    }
+}

@@ -1,4 +1,4 @@
-namespace DynamicWallpaper.App;
+namespace DynamicWallpaper.App.Shell;
 
 /// <summary>Hidden top-level window that notices when Explorer restarts.</summary>
 internal sealed class ShellWatcher : NativeWindow, IDisposable
