@@ -4,10 +4,12 @@ public enum WallpaperKind { Unknown, Video, WebPage, WebUrl }
 
 public static class WallpaperSource
 {
-    public static readonly string[] VideoExtensions =
-        [".mp4", ".mkv", ".webm", ".mov", ".avi", ".wmv", ".m4v", ".gif", ".png", ".jpg", ".jpeg", ".bmp", ".webp"];
+    // What the web player can show, then what needs mpv.
+    public static readonly string[] VideoExtensions = [.. MediaPage.Videos, .. MediaPage.Pictures, ".mkv", ".avi", ".wmv"];
 
     public static readonly string[] PageExtensions = [".html", ".htm"];
+
+    public static IEnumerable<string> AllExtensions => VideoExtensions.Concat(PageExtensions);
 
     /// <summary>A web page can read its whole folder, so broad folders are refused.</summary>
     public static bool HasOwnFolder(string page)

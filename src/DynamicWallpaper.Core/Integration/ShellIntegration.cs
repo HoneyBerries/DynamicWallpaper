@@ -10,7 +10,7 @@ public static class ShellIntegration
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string Name = "DynamicWallpaper";
 
-    static IEnumerable<string> MenuKeys => WallpaperSource.VideoExtensions.Concat(WallpaperSource.PageExtensions)
+    static IEnumerable<string> MenuKeys => WallpaperSource.AllExtensions
         .Select(extension => $@"Software\Classes\SystemFileAssociations\{extension}\shell\{Name}");
 
     static string StartCommand(string trayExe) => $"\"{trayExe}\" --background";

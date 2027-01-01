@@ -29,16 +29,13 @@ public sealed partial class PlaylistPage : Page
             };
             box.Click += ItemClicked;
             Items.Children.Add(box);
-        }
-        if (Items.Children.Count == 0) Items.Children.Add(new TextBlock { Text = "Add wallpapers in the Library first." });
 
-        NightEnabled.IsOn = Night.Enabled;
-        foreach (var item in SettingsStore.Current.Library)
-        {
             var choice = new ComboBoxItem { Content = item.Name, Tag = item.Source };
             NightWallpaper.Items.Add(choice);
-            if (string.Equals(item.Source, Night.Source, StringComparison.OrdinalIgnoreCase)) NightWallpaper.SelectedItem = choice;
+            if (AppSettings.SameSource(item.Source, Night.Source)) NightWallpaper.SelectedItem = choice;
         }
+        if (Items.Children.Count == 0) Items.Children.Add(new TextBlock { Text = "Add wallpapers in the Library first." });
+        NightEnabled.IsOn = Night.Enabled;
         NightFrom.Time = Night.From.ToTimeSpan();
         NightUntil.Time = Night.Until.ToTimeSpan();
         loading = false;
@@ -55,7 +52,7 @@ public sealed partial class PlaylistPage : Page
     void IntervalChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         if (loading || double.IsNaN(args.NewValue)) return;
-        Playlist.IntervalMinutes = (int)Math.Clamp(args.NewValue, 1, 1440);
+        Playlist.IntervalMinutes = (int)Math.Clamp(args.NewValue, PlaylistSettings.MinInterval, PlaylistSettings.MaxInterval);
         SettingsStore.Changed();
     }
 
@@ -77,14 +74,14 @@ public sealed partial class PlaylistPage : Page
 
     public void CommitTyping()
     {
-        if (double.TryParse(Interval.Text, out var typed)) Interval.Value = Math.Clamp(typed, 1, 1440);
+        if (double.TryParse(Interval.Text, out var typed)) Interval.Value = Math.Clamp(typed, PlaylistSettings.MinInterval, PlaylistSettings.MaxInterval);
     }
 
     void ItemClicked(object sender, RoutedEventArgs e)
     {
         var box = (CheckBox)sender;
         var source = (string)box.Tag;
-        Playlist.Items.RemoveAll(s => string.Equals(s, source, StringComparison.OrdinalIgnoreCase));
+        Playlist.Items.RemoveAll(s => AppSettings.SameSource(s, source));
         if (box.IsChecked == true) Playlist.Items.Add(source);
         SettingsStore.Changed();
     }

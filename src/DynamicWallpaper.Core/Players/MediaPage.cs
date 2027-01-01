@@ -8,8 +8,8 @@ namespace DynamicWallpaper.Core;
 /// </summary>
 public static class MediaPage
 {
-    static readonly string[] Videos = [".mp4", ".m4v", ".webm", ".mov"];
-    static readonly string[] Pictures = [".gif", ".png", ".jpg", ".jpeg", ".bmp", ".webp"];
+    internal static readonly string[] Videos = [".mp4", ".m4v", ".webm", ".mov"];
+    internal static readonly string[] Pictures = [".gif", ".png", ".jpg", ".jpeg", ".bmp", ".webp"];
 
     public static bool CanShow(string file)
     {

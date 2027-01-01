@@ -31,9 +31,10 @@ public sealed class AppSettings
     [JsonIgnore]
     public bool ReadFailed { get; internal set; }
 
-    static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Whether two sources name the same wallpaper.</summary>
+    public static bool SameSource(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    public LibraryItem? Find(string source) => Library.FirstOrDefault(i => Same(i.Source, source));
+    public LibraryItem? Find(string source) => Library.FirstOrDefault(i => SameSource(i.Source, source));
 
     /// <summary>The options for a source; defaults if it is not in the library.</summary>
     public LibraryItem ItemFor(string source) =>
@@ -49,10 +50,10 @@ public sealed class AppSettings
 
     public void Remove(string source)
     {
-        Library.RemoveAll(i => Same(i.Source, source));
-        Playlist.Items.RemoveAll(s => Same(s, source));
-        if (Same(Night.Source, source)) Night.Source = "";
-        foreach (var key in Monitors.Where(p => Same(p.Value, source)).Select(p => p.Key).ToList()) Monitors.Remove(key);
+        Library.RemoveAll(i => SameSource(i.Source, source));
+        Playlist.Items.RemoveAll(s => SameSource(s, source));
+        if (SameSource(Night.Source, source)) Night.Source = "";
+        foreach (var key in Monitors.Where(p => SameSource(p.Value, source)).Select(p => p.Key).ToList()) Monitors.Remove(key);
     }
 
     /// <summary>
@@ -68,8 +69,7 @@ public sealed class AppSettings
             Playlist.Enabled = false;
             if (Night.IsNow(now)) Night.Enabled = false;
         }
-        if (source.Length == 0 && monitor == AllMonitors) Monitors.Remove(monitor);
-        else Monitors[monitor] = source;
+        if (monitor != AllMonitors || source.Length > 0) Monitors[monitor] = source;
     }
 
     /// <summary>
@@ -101,7 +101,7 @@ public sealed class AppSettings
         foreach (var item in Library) item.Normalize();
         Playlist.Items.RemoveAll(string.IsNullOrWhiteSpace);
         Playlist.Items = Playlist.Items.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        Playlist.IntervalMinutes = Math.Clamp(Playlist.IntervalMinutes, 1, 24 * 60);
+        Playlist.IntervalMinutes = Math.Clamp(Playlist.IntervalMinutes, PlaylistSettings.MinInterval, PlaylistSettings.MaxInterval);
         Pause.Apps.RemoveAll(r => r is null || r.Process is null || AppRules.Clean(r.Process).Length == 0);
         Pause.CoverThreshold = double.IsFinite(Pause.CoverThreshold) ? Math.Clamp(Pause.CoverThreshold, 0.5, 1) : 0.95;
     }

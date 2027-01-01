@@ -1,3 +1,4 @@
+using DynamicWallpaper.Core;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -10,17 +11,19 @@ namespace DynamicWallpaper.WebPlayer;
 internal sealed class PlayerForm : Form
 {
     // Each folder gets its own made-up host name, so wallpapers cannot read each other's storage.
-    string localHost = "wallpaper.dynamicwallpaper.example";
-    bool muted, paused, failed, reported;
+    string localHost = "";
+    bool muted = true, paused, failed, reported;
     string? mediaError;
     // A silent video is paused and resumed by the browser itself when hidden and shown. Anything else
     // is put to sleep, and a video with sound does not wake from that, so its page is loaded again.
-    bool sleeps = true, reloads;
+    readonly bool sleeps, reloads;
 
     readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Black };
 
-    public PlayerForm(string source, string profile, string? thumbnail, bool media, bool sound, bool mute, bool scripts, bool internet)
+    public PlayerForm(string source, string profile, string? thumbnail, bool media, bool sound, bool scripts, bool internet)
     {
+        sleeps = !media || sound;
+        reloads = media && sound;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
@@ -32,9 +35,7 @@ internal sealed class PlayerForm : Form
         {
             try
             {
-                sleeps = !media || sound;
-                reloads = media && sound;
-                await Start(source, profile, media, mute, scripts, internet);
+                await Start(source, profile, media, scripts, internet);
                 Console.Out.WriteLine($"HWND {Handle.ToInt64()}");
                 Console.Out.Flush();
                 reported = true;
@@ -51,17 +52,15 @@ internal sealed class PlayerForm : Form
 
     protected override bool ShowWithoutActivation => true;
 
-    async Task Start(string source, string profile, bool media, bool mute, bool scripts, bool internet)
+    async Task Start(string source, string profile, bool media, bool scripts, bool internet)
     {
-        muted = mute;
-        bool local = !(Uri.TryCreate(source, UriKind.Absolute, out var url) && url.Scheme is "http" or "https");
+        bool local = WallpaperSource.Classify(source) != WallpaperKind.WebUrl;
         // The main app decides when to pause, so the browser must not slow down a page it believes is hidden.
         var arguments = "--autoplay-policy=no-user-gesture-required --disable-features=CalculateNativeWinOcclusion";
         if (local && !media)
         {
             var folder = Path.GetDirectoryName(Path.GetFullPath(source))!.ToLowerInvariant();
-            var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder));
-            localHost = $"w{Convert.ToHexString(hash, 0, 8).ToLowerInvariant()}.dynamicwallpaper.example";
+            localHost = $"w{AppPaths.Key(folder).ToLowerInvariant()}.dynamicwallpaper.example";
             // Scripts could use connections the request filter never sees, so close those too.
             if (scripts && !internet)
             {
@@ -69,7 +68,7 @@ internal sealed class PlayerForm : Form
                 profile += "-offline-" + localHost[..17];
             }
         }
-        var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicWallpaper", "WebView2", profile);
+        var data = Path.Combine(AppPaths.WebProfilesFolder, profile);
         var options = new CoreWebView2EnvironmentOptions(arguments);
         var environment = await CoreWebView2Environment.CreateAsync(null, data, options);
         await view.EnsureCoreWebView2Async(environment);
@@ -81,7 +80,7 @@ internal sealed class PlayerForm : Form
         web.Settings.AreDefaultScriptDialogsEnabled = false;
         web.Settings.IsWebMessageEnabled = false;
         web.Settings.AreHostObjectsAllowed = false;
-        web.IsMuted = mute;
+        web.IsMuted = muted; // until the main app says this monitor should play sound
         web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
         web.NewWindowRequested += (_, e) => e.Handled = true;
         web.DownloadStarting += (_, e) => e.Cancel = true;
@@ -105,7 +104,7 @@ internal sealed class PlayerForm : Form
 
         if (media) await ShowMedia(web, Path.GetFullPath(source), loaded.Task);
         else if (local) await ShowLocalPage(web, Path.GetFullPath(source), internet, loaded.Task);
-        else await ShowWebsite(web, url!.AbsoluteUri, loaded.Task);
+        else await ShowWebsite(web, new Uri(source).AbsoluteUri, loaded.Task);
     }
 
     async Task ShowWebsite(CoreWebView2 web, string address, Task loaded)
@@ -252,16 +251,25 @@ internal sealed class PlayerForm : Form
         view.CoreWebView2.IsMuted = muted;
         if (!reloads)
         {
-            view.Visible = true;
+            ShowView();
             return;
         }
         // The still picture stays up until the page is ready again.
         void Show(object? sender, CoreWebView2NavigationCompletedEventArgs e)
         {
             view.CoreWebView2.NavigationCompleted -= Show;
-            if (!paused) view.Visible = true;
+            if (!paused) ShowView();
         }
         view.CoreWebView2.NavigationCompleted += Show;
         view.CoreWebView2.Reload();
+    }
+
+    // The still picture is as large as the screen, so do not keep it while the page plays.
+    void ShowView()
+    {
+        view.Visible = true;
+        var still = BackgroundImage;
+        BackgroundImage = null;
+        still?.Dispose();
     }
 }

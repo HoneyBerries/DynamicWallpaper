@@ -42,11 +42,10 @@ internal static class PlayerFactory
     {
         if (Problem(spec.Source) is { } problem) return (null, problem);
 
-        if (WallpaperSource.Classify(spec.Source) != WallpaperKind.Video)
-            return (new WebPlayer(spec.Source, spec.Monitor, spec.Volume <= 0, spec.Scripts, spec.Internet), null);
-        if (MpvPath is { } mpv)
+        bool video = WallpaperSource.Classify(spec.Source) == WallpaperKind.Video;
+        if (video && MpvPath is { } mpv)
             return (new MpvPlayer(mpv, spec.Source, spec.Options, spec.Volume), null);
-        // Without mpv the web player shows the common formats itself.
-        return (new WebPlayer(spec.Source, spec.Monitor, spec.Volume <= 0, scripts: false, internet: false, media: spec.Options), null);
+        // Without mpv the web player shows the common video and picture formats itself.
+        return (new WebPlayer(spec.Source, spec.Monitor, spec.Volume <= 0, spec.Scripts, spec.Internet, video ? spec.Options : null), null);
     }
 }

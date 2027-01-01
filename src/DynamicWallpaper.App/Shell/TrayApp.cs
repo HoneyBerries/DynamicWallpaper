@@ -18,11 +18,7 @@ internal sealed class TrayApp : ApplicationContext
     public TrayApp(bool showSettings, bool showMenu, AppCommand? command)
     {
         tray = new TrayIcon(ShowSettings, source => SetWallpaper(source, 0), engine, ExitThread);
-        engine.Problem += message =>
-        {
-            Log.Write(message);
-            tray.Warn(message);
-        };
+        engine.Problem += Warn;
         hotkeys = new Hotkeys(key =>
         {
             if (key == Keys.P) engine.ManuallyPaused = !engine.ManuallyPaused;
@@ -84,8 +80,7 @@ internal sealed class TrayApp : ApplicationContext
         // Checked before saving, so that a mistake does not replace the wallpaper in use.
         if (PlayerFactory.Problem(source) is { } problem)
         {
-            Log.Write(problem);
-            tray.Warn(problem);
+            Warn(problem);
             return;
         }
         var screens = Screen.AllScreens;
@@ -105,6 +100,12 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
         Load();
+    }
+
+    void Warn(string message)
+    {
+        Log.Write(message);
+        tray.Warn(message);
     }
 
     void Load()

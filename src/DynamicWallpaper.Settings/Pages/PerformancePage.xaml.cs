@@ -50,21 +50,32 @@ public sealed partial class PerformancePage : Page
         if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput) Suggest();
     }
 
-    void SuggestOnFocus(object sender, RoutedEventArgs e) => Suggest();
+    void SuggestOnFocus(object sender, RoutedEventArgs e)
+    {
+        programs = WindowedPrograms();
+        Suggest();
+    }
 
-    // Programs with a window of their own, which is what a game or editor is.
+    // Listed once on focus: asking every process for its window is too slow to repeat at each key.
+    IReadOnlyCollection<string> programs = [];
+
     void Suggest()
     {
         var typed = ProgramName.Text.Trim();
+        ProgramName.ItemsSource = programs.Where(p => p.Contains(typed, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    // Programs with a window of their own, which is what a game or editor is.
+    static IReadOnlyCollection<string> WindowedPrograms()
+    {
         var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var process in System.Diagnostics.Process.GetProcesses())
         {
             using (process)
-                if (process.MainWindowHandle != IntPtr.Zero && process.ProcessName != "DynamicWallpaper.Settings"
-                    && process.ProcessName.Contains(typed, StringComparison.OrdinalIgnoreCase))
+                if (process.MainWindowHandle != IntPtr.Zero && process.ProcessName != "DynamicWallpaper.Settings")
                     names.Add(process.ProcessName);
         }
-        ProgramName.ItemsSource = names.ToList();
+        return names;
     }
 
     void AddRule(object sender, RoutedEventArgs e)

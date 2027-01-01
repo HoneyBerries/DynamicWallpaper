@@ -10,6 +10,9 @@ public static class AppPaths
     public static string DataFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DynamicWallpaper");
 
+    /// <summary>The browser profiles of the web players, one folder each.</summary>
+    public static string WebProfilesFolder => Path.Combine(DataFolder, "WebView2");
+
     /// <summary>A short name for a wallpaper that is safe to use in file names.</summary>
     public static string Key(string source)
     {

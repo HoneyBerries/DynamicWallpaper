@@ -38,7 +38,6 @@ internal sealed class WebPlayer(string source, string monitor, bool silent, bool
         }
         info.ArgumentList.Add("--profile=" + name);
         info.ArgumentList.Add("--thumbnail=" + AppPaths.ThumbnailFile(source));
-        info.ArgumentList.Add("--mute"); // unmuted later by SetMuted if this monitor should play sound
         if (scripts) info.ArgumentList.Add("--scripts");
         if (internet) info.ArgumentList.Add("--internet");
         var process = Launch(info);
