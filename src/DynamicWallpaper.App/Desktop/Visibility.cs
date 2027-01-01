@@ -9,15 +9,18 @@ internal static class Visibility
     public static List<RectI> OpenWindows()
     {
         var result = new List<RectI>();
-        EnumWindows((hwnd, _) =>
+        ForEachWindow((_, bounds) =>
         {
-            if (!Counts(hwnd)) return true;
-            if (DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out RECT r, Marshal.SizeOf<RECT>()) == 0)
-                result.Add(r.ToRectI());
+            result.Add(bounds);
             return true;
-        }, IntPtr.Zero);
+        });
         return result;
     }
+
+    // Visits the windows that can hide the wallpaper, until told to stop.
+    static void ForEachWindow(Func<IntPtr, RectI, bool> visit) => EnumWindows((hwnd, _) =>
+        !Counts(hwnd) || DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out RECT r, Marshal.SizeOf<RECT>()) != 0
+        || visit(hwnd, r.ToRectI()), IntPtr.Zero);
 
     // The one rule for which windows can hide the wallpaper.
     static bool Counts(IntPtr hwnd) =>
@@ -42,13 +45,11 @@ internal static class Visibility
     public static string Describe(RectI screen)
     {
         var names = new List<string>();
-        EnumWindows((hwnd, _) =>
+        ForEachWindow((hwnd, bounds) =>
         {
-            if (Counts(hwnd) && GetWindowRect(hwnd, out var r)
-                && r.ToRectI().Intersect(screen).Area > screen.Area / 4)
-                names.Add(ClassName(hwnd));
+            if (bounds.Intersect(screen).Area > screen.Area / 4) names.Add(ClassName(hwnd));
             return names.Count < 12;
-        }, IntPtr.Zero);
+        });
         return string.Join(", ", names);
     }
 

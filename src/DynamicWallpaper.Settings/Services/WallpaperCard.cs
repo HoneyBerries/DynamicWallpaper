@@ -49,7 +49,8 @@ public sealed class WallpaperCard(LibraryItem item) : INotifyPropertyChanged
         // A web page may also come with its own "preview.png".
         if (!File.Exists(saved) && WallpaperSource.Classify(Item.Source) == WallpaperKind.WebPage)
             saved = Path.Combine(Path.GetDirectoryName(Item.Source) ?? "", "preview.png");
-        if (File.Exists(saved)) Thumbnail = new BitmapImage(new Uri(Path.GetFullPath(saved)));
+        if (File.Exists(saved)) // A page's own preview can be large, so decode no more than a tile shows.
+            Thumbnail = new BitmapImage { DecodePixelWidth = 320, UriSource = new Uri(Path.GetFullPath(saved)) };
     }
 
     async Task<bool> LoadExplorerThumbnail()

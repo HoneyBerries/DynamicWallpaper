@@ -11,6 +11,11 @@ internal sealed class Slot
     public bool? SentMute;
     public DateTime RetryAfter, StartedAt;
 
+    const int GiveUpAfter = 3;
+
+    /// <summary>It has failed so often that the user should hear about it.</summary>
+    public bool GivenUp => Failures >= GiveUpAfter;
+
     /// <summary>A slot that takes over whatever its monitor is showing now, to switch without a gap.</summary>
     public static Slot Replacing(Slot? old, PlayerSpec spec)
     {
@@ -37,6 +42,16 @@ internal sealed class Slot
         RetryAfter = default;
     }
 
+    /// <summary>
+    /// There can be no player for now: drop the old wallpaper at once and retry less often. Not for good,
+    /// as the drive may still be connecting, or mpv may be added.
+    /// </summary>
+    public void Unavailable()
+    {
+        Failures = Math.Max(Failures, GiveUpAfter - 1);
+        Drop(countFailure: true);
+    }
+
     /// <summary>Closes the player, to be started again after a wait that grows with the failures.</summary>
     public void Drop(bool countFailure)
     {
@@ -48,8 +63,8 @@ internal sealed class Slot
         Failures = countFailure ? Failures + 1 : 0;
         if (Failures == 0) Warned = false;
         // The old wallpaper stays through a passing failure, but not for a new one that will not start.
-        if (Failures >= 3) DropPrevious();
-        var wait = Failures < 3 ? TimeSpan.FromSeconds(2) : Failures < 6 ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(5);
+        if (GivenUp) DropPrevious();
+        var wait = !GivenUp ? TimeSpan.FromSeconds(2) : Failures < 6 ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(5);
         RetryAfter = DateTime.UtcNow + wait;
     }
 

@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using DynamicWallpaper.App.Desktop;
 using Microsoft.Win32;
 
 namespace DynamicWallpaper.App.Engine;
@@ -50,14 +49,15 @@ internal sealed class SystemState : IDisposable
         if (settings.Apps.Count > 0)
         {
             // Listing processes is comparatively slow, so do it less often than the other checks.
-            if (DateTime.UtcNow >= nextProcessScan)
+            if (settings.Apps.Any(r => !r.OnlyWhenFocused) && DateTime.UtcNow >= nextProcessScan)
             {
                 nextProcessScan = DateTime.UtcNow.AddSeconds(2);
                 var all = Process.GetProcesses();
                 running = all.Select(p => p.ProcessName).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 foreach (var p in all) p.Dispose();
             }
-            appMatched = AppRules.Matches(settings.Apps, running, FocusedProcess());
+            appMatched = AppRules.Matches(settings.Apps, running,
+                settings.Apps.Any(r => r.OnlyWhenFocused) ? FocusedProcess() : "");
         }
         return new PauseInputs(manuallyPaused, Locked,
             OnBattery: power.AcLine == 0,

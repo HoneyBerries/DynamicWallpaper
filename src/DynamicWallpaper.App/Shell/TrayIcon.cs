@@ -63,7 +63,7 @@ internal sealed class TrayIcon : IDisposable
             var source = item.Source;
             change.DropDownItems.Add(new ToolStripMenuItem(item.Name.Replace("&", "&&"), null, (_, _) => choose(source))
             {
-                Checked = string.Equals(source, current, StringComparison.OrdinalIgnoreCase),
+                Checked = current is not null && AppSettings.SameSource(source, current),
             });
         }
         change.Enabled = settings.Library.Count > 0;

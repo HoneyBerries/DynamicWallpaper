@@ -12,7 +12,7 @@ internal static class Pickers
     {
         var picker = new FileOpenPicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Window);
-        foreach (var extension in WallpaperSource.VideoExtensions.Concat(WallpaperSource.PageExtensions))
+        foreach (var extension in WallpaperSource.AllExtensions)
             picker.FileTypeFilter.Add(extension);
         var files = await picker.PickMultipleFilesAsync();
         return files.Count == 0 ? null : files.Select(f => f.Path).ToList();

@@ -62,7 +62,7 @@ public sealed partial class LibraryPage : Page
             if (WallpaperSource.Classify(source) == WallpaperKind.Unknown) continue;
             bool known = Settings.Find(source) is not null;
             var item = Settings.Add(source);
-            last = known ? cards.FirstOrDefault(c => c.Item.Source == item.Source) : AddCard(item);
+            last = known ? cards.FirstOrDefault(c => c.Item == item) : AddCard(item);
         }
         if (last is null)
         {
@@ -176,7 +176,7 @@ public sealed partial class LibraryPage : Page
         if (Selected is not { } card) return;
         bool night = Monitor == AppSettings.AllMonitors && Settings.Night.IsNow();
         Status.Text = night ? "It is night, so the night wallpaper is showing."
-            : Settings.Monitors.TryGetValue(Monitor, out var current) && current == card.Item.Source ? "This is the wallpaper here now."
+            : Settings.Monitors.TryGetValue(Monitor, out var current) && AppSettings.SameSource(current, card.Item.Source) ? "This is the wallpaper here now."
             : Settings.Playlist.Enabled ? "A playlist is running." : "";
     }
 

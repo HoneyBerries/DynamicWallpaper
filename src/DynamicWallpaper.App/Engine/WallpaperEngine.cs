@@ -132,12 +132,14 @@ internal sealed class WallpaperEngine : IDisposable
             Reconcile();
             return;
         }
+        if (slots.Count == 0) return; // only waiting for night to start or end
         layer ??= DesktopLayer.FindLayer();
         if (layer is null) return;
 
         var pause = settings.Pause;
         var state = system.Read(pause, manuallyPaused);
-        var windows = pause.WhenCovered ? Visibility.OpenWindows() : new List<RectI>();
+        // Listing windows is wasted work when something else pauses everything anyway.
+        var windows = pause.WhenCovered && PausePolicy.Reason(state, pause) is null ? Visibility.OpenWindows() : new List<RectI>();
         double Covered(Screen s) => Coverage.CoveredFraction(s.WorkingArea.ToRectI(), windows);
         // Optionally treat one hidden monitor as all of them hidden.
         bool anyHidden = pause.AllMonitors && Screen.AllScreens.Any(s => Covered(s) >= pause.CoverThreshold);
@@ -162,7 +164,7 @@ internal sealed class WallpaperEngine : IDisposable
                 {
                     Log.Write($"Player on {slot.Spec.Monitor} was lost; restarting");
                     slot.Drop(countFailure: DateTime.UtcNow - slot.StartedAt < TimeSpan.FromMinutes(1));
-                    if (slot.Failures >= 3) Warn(slot, $"{Path.GetFileName(slot.Spec.Source)} keeps stopping. See the log for details.");
+                    if (slot.GivenUp) Warn(slot, $"{Path.GetFileName(slot.Spec.Source)} keeps stopping. See the log for details.");
                     layer = DesktopLayer.FindLayer();
                     if (layer is null) return;
                     continue;
@@ -207,9 +209,7 @@ internal sealed class WallpaperEngine : IDisposable
             (player, var problem) = PlayerFactory.Create(slot.Spec);
             if (player is null)
             {
-                // Not permanent: the drive may still be connecting, or mpv may be added.
-                slot.Failures = Math.Max(slot.Failures, 2);
-                slot.Drop(countFailure: true);
+                slot.Unavailable();
                 Warn(slot, problem!);
                 return;
             }
@@ -221,7 +221,7 @@ internal sealed class WallpaperEngine : IDisposable
             if (!started || layer is null || !DesktopLayer.Attach(player.Window, layer, slot.Spec.Bounds, visible: !fade))
             {
                 slot.Drop(countFailure: true);
-                if (slot.Failures >= 3) Warn(slot, $"Could not show {Path.GetFileName(slot.Spec.Source)}. See the log for details.");
+                if (slot.GivenUp) Warn(slot, $"Could not show {Path.GetFileName(slot.Spec.Source)}. See the log for details.");
                 return;
             }
             slot.Paused = false;
