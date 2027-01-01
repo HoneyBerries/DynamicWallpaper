@@ -5,7 +5,7 @@ foreach ($case in @{ File = $video; Volume = 0; Name = 'silent' }, @{ File = "$m
     $name = $case.Name
     Configure $case.File 'System' @{ Library = @(@{ Source = $case.File; Name = 'Clip'; Volume = $case.Volume }) }
     StartApp; Desktop; Shot "2a-$name-without-mpv"
-    Check ((Changes 2) -gt 5) "without mpv, the $name video is moving"
+    Check (Moves 2) "without mpv, the $name video is moving"
     PressPause 'Pausing .*paused by you' "without mpv, the $name video pauses"
     Start-Sleep 3; Shot "2a-$name-paused"
     Check (@((Sample) | Sort-Object -Unique).Count -gt 5) "without mpv, the paused $name video keeps its picture"
@@ -14,7 +14,7 @@ foreach ($case in @{ File = $video; Volume = 0; Name = 'silent' }, @{ File = "$m
     Check ($used -lt 1) "without mpv, the paused $name video uses little CPU ($used s in 3 s)"
     PressPause 'Resuming' "without mpv, the $name video resumes"
     Start-Sleep 4; Shot "2a-$name-resumed"
-    Check ((Changes 2) -gt 5) "without mpv, the $name video moves again"
+    Check (Moves 2) "without mpv, the $name video moves again"
     Usage
     StopAll
 }
@@ -30,12 +30,12 @@ if ($mpv) { Copy-Item "$($mpv.DirectoryName)\*" "$App\mpv" -Recurse -Force } els
 
 # 2 and 3. A video and a web page play behind the icons.
 Configure $video 'System'; StartApp; Desktop; Shot "2-video"
-Check ((Changes 2) -gt 5) "the video is moving"
+Check (Moves 2) "the video is moving"
 Check ([bool](Get-Process mpv -ErrorAction SilentlyContinue)) "mpv is running"
 Usage
 StopAll
 Configure $web 'System'; StartApp; Desktop; Shot "3-web"
-Check ((Changes 4) -gt 5) "the web page is animating"
+Check (Moves 4) "the web page is animating"
 Usage
 StopAll
 
@@ -52,7 +52,7 @@ Check ($used -lt 0.6) "a paused video uses almost no CPU ($used s in 3 s)"
 $cover.Close(); $cover.Dispose()
 Check (WaitLog 'Resuming' $resumed) "resumes when uncovered"
 Start-Sleep 2
-Check ((Changes 2) -gt 5) "moving again after resuming"
+Check (Moves 2) "moving again after resuming"
 
 # 5. Keyboard shortcut.
 PressPause 'Pausing .*paused by you' "Ctrl+Alt+Shift+P pauses"
@@ -70,4 +70,4 @@ Start-Sleep 6
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
 Check (WaitLog 'Desktop: attached' $attached 60) "attaches again after Explorer restarts"
 Start-Sleep 8; Desktop; Shot "7-after-explorer-restart"
-Check ((Changes 2) -gt 5) "moving after Explorer restarts"
+Check (Moves 2) "moving after Explorer restarts"

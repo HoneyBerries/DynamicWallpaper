@@ -28,6 +28,14 @@ function Changes($seconds) {
     @(0..($first.Count - 1) | Where-Object { $first[$_] -ne $second[$_] }).Count
 }
 
+# True if the desktop is changing. If it seems not to be, looks once more with the desktop cleared, in
+# case a pop-up was in the way: a frozen wallpaper stays frozen however often it is looked at.
+function Moves($seconds) {
+    if ((Changes $seconds) -gt 5) { return $true }
+    Desktop
+    (Changes $seconds) -gt 5
+}
+
 # True if some two-second look shows no change at all. A moving wallpaper changes in every one of them,
 # while a pop-up of the build machine's own disturbs only one.
 function StandsStill { foreach ($try in 1..3) { if ((Changes 2) -eq 0) { return $true } }; return $false }

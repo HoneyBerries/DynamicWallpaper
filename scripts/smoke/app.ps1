@@ -2,7 +2,7 @@
 
 # 8. A change saved by the settings program applies at once, without taking the keyboard focus
 # from the window being typed in.
-Start-Sleep 3
+Desktop
 $typing = New-Object System.Windows.Forms.Form -Property @{ Text = 'Typing'; Width = 300; Height = 200 }
 $typing.Show(); $typing.Activate(); Pump 1000
 foreach ($next in @{ File = $second; Kind = 'video' }, @{ File = $web; Kind = 'web page' }) {

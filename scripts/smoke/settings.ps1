@@ -34,7 +34,7 @@ Choose (Element $window 'Waves' 'ListItem')
 Press (Element $window 'Set as wallpaper' 'Button')
 Check (WaitLog 'Desktop: attached' $attached 40) "'Set as wallpaper' shows the chosen sample"
 Desktop; Start-Sleep 3; Shot "9-sample-wallpaper"
-Check ((Changes 4) -gt 5) "the sample is animating"
+Check (Moves 4) "the sample is animating"
 
 $window = OpenSettings
 Choose (Element $window 'Waves' 'ListItem')
