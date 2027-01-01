@@ -1,6 +1,6 @@
 name: Publish release
 
-# Run by hand from the Actions tab. Publishes the newest build of master that passed its tests.
+# Run by hand from the Actions tab. Publishes the newest build of main that passed its tests.
 on:
   workflow_dispatch:
     inputs:
@@ -26,7 +26,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "The version must look like 0.1.0"; exit 1; }
-          newest=$(gh run list --workflow windows.yml --branch master --status success --limit 1 \
+          newest=$(gh run list --workflow windows.yml --branch main --status success --limit 1 \
             --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"')
           [[ -n "$newest" ]] || { echo "There is no build that passed its tests"; exit 1; }
           read -r run commit <<< "$newest"

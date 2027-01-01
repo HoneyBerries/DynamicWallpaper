@@ -10,7 +10,7 @@ Lively Wallpaper.
 - C# only, **no JavaScript** (no script injection into pages either). Claude writes all the code.
 - Settings UI is WinUI 3. Keep the code organised: one job per folder and file.
 - Light and dark themes must both render with readable text and matching colours.
-- Commits go straight to `master`.
+- Commits go straight to `main`.
 
 ## Commands
 
