@@ -5,8 +5,9 @@ It is an early version: it is tested automatically on Windows build machines, bu
 on a personal PC with a graphics card or with several monitors.
 
 ## Set it up
-1. Open the **Actions** tab, choose the newest green "Windows build" run, and download **DynamicWallpaper**
-   (you need to be signed in to GitHub). Unzip it somewhere permanent.
+1. Download the zip from the **Releases** page. If there is no release yet, open the **Actions** tab, choose
+   the newest green "Windows build" run, and download **DynamicWallpaper** (you need to be signed in to
+   GitHub). Unzip it somewhere permanent.
 2. Double-click **DynamicWallpaper.exe**. The settings window opens with a few sample wallpapers.
 3. Pick one and press **Set as wallpaper**, or add your own videos, pictures and web pages.
 
@@ -23,6 +24,8 @@ choose **Restart wallpapers** from the icon near the clock.
 - A playlist that changes the wallpaper on a timer, fading from one to the next.
 - A different wallpaper at night, between times you choose.
 - Changing the wallpaper straight from the icon's menu.
+- Silent unless you want sound: each wallpaper has its own volume, off to begin with, and **Mute** in the
+  icon's menu silences everything.
 - Pauses when windows or games cover the screen, when the PC is locked, on battery, on remote desktop,
   or while programs you choose are running.
 - Light and dark settings window (WinUI 3), an icon near the clock, and keyboard shortcuts:
@@ -51,6 +54,10 @@ DynamicWallpaper.exe --pause | --resume | --toggle | --mute | --unmute | --next 
 **Test desktop.bat** shows a plain colour on each monitor, behind your icons, to check the basic trick
 works on your PC. Then send `dynamicwallpaper.log` from `%LOCALAPPDATA%\DynamicWallpaper`
 ("Open log folder" in the icon's menu).
+
+## Publish a release
+In the **Actions** tab choose **Publish release**, then **Run workflow**. It publishes the newest build that
+passed its tests.
 
 ## Build
 Needs the .NET 10 SDK on Windows. See `.github/workflows/windows.yml` for the exact commands.
