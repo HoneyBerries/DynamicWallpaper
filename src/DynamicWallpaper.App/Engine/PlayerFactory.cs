@@ -21,21 +21,7 @@ internal static class PlayerFactory
     }
 
     /// <summary>Why this source cannot be shown, or null if it can.</summary>
-    public static string? Problem(string source)
-    {
-        var kind = WallpaperSource.Classify(source);
-        if (kind is WallpaperKind.Video or WallpaperKind.WebPage && !File.Exists(source))
-            return "File not found: " + source;
-        return kind switch
-        {
-            WallpaperKind.Unknown => "Unsupported file type: " + source,
-            WallpaperKind.Video when !MediaPage.CanShow(source) && MpvPath is null =>
-                "This type of video needs mpv. Put it in the 'mpv' folder next to DynamicWallpaper.exe (see README).",
-            WallpaperKind.WebPage when !WallpaperSource.HasOwnFolder(source) =>
-                "Put the web page in a folder of its own, not directly in a drive, your user folder, Downloads, Desktop or Documents.",
-            _ => null,
-        };
-    }
+    public static string? Problem(string source) => WallpaperSource.Problem(source, MpvPath is not null);
 
     /// <summary>Returns a player for the spec, or an explanation of why there cannot be one.</summary>
     public static (Player? Player, string? Problem) Create(PlayerSpec spec)

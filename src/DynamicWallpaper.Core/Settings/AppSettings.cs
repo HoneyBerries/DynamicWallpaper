@@ -2,6 +2,9 @@ using System.Text.Json.Serialization;
 
 namespace DynamicWallpaper.Core;
 
+/// <summary>The choice that decides what a monitor shows.</summary>
+public enum WallpaperRule { Own, Night, Playlist, AllMonitors }
+
 /// <summary>Everything the user can choose, and the rules for which wallpaper a monitor shows.</summary>
 public sealed class AppSettings
 {
@@ -73,14 +76,23 @@ public sealed class AppSettings
     }
 
     /// <summary>
-    /// What a monitor should show. A monitor's own choice beats the night wallpaper, which beats the
-    /// playlist, which beats "all monitors".
+    /// Which choice decides what a monitor shows. A monitor's own choice beats the night wallpaper, which
+    /// beats the playlist, which beats "all monitors".
     /// </summary>
+    public WallpaperRule RuleFor(string monitor, bool night) =>
+        monitor != AllMonitors && Monitors.ContainsKey(monitor) ? WallpaperRule.Own
+        : night ? WallpaperRule.Night
+        : Playlist.Enabled ? WallpaperRule.Playlist
+        : WallpaperRule.AllMonitors;
+
+    /// <summary>What a monitor should show, following <see cref="RuleFor"/>.</summary>
     public string? SourceFor(string monitor, string? playlistCurrent = null, bool night = false)
     {
-        if (monitor != AllMonitors && Monitors.TryGetValue(monitor, out var own)) return own.Length > 0 ? own : null;
-        if (night) return Night.Source;
-        if (Playlist.Enabled && !string.IsNullOrEmpty(playlistCurrent)) return playlistCurrent;
+        var rule = RuleFor(monitor, night);
+        if (rule == WallpaperRule.Own) return Monitors[monitor] is { Length: > 0 } own ? own : null;
+        if (rule == WallpaperRule.Night) return Night.Source;
+        // A playlist that has nothing to show leaves the choice for all monitors in place.
+        if (rule == WallpaperRule.Playlist && !string.IsNullOrEmpty(playlistCurrent)) return playlistCurrent;
         return Monitors.TryGetValue(AllMonitors, out var all) && all.Length > 0 ? all : null;
     }
 

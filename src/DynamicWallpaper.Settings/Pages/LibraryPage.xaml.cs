@@ -152,7 +152,7 @@ public sealed partial class LibraryPage : Page
         ItemName.Text = card.Item.Name;
         bool video = WallpaperSource.Classify(card.Item.Source) == WallpaperKind.Video;
         VideoOptions.Visibility = video ? Visibility.Visible : Visibility.Collapsed;
-        bool mpv = Mpv.Find(Path.GetDirectoryName(SettingsStore.TrayApp)!) is not null;
+        bool mpv = HasMpv;
         MpvHint.Visibility = mpv ? Visibility.Collapsed : Visibility.Visible;
         Speed.IsEnabled = mpv;
         Volume.Header = video ? "Volume" : "Volume (web pages are just on or off)";
@@ -160,6 +160,8 @@ public sealed partial class LibraryPage : Page
         ShowStatus();
         loading = false;
     }
+
+    static bool HasMpv => Mpv.Find(Path.GetDirectoryName(SettingsStore.TrayApp)!) is not null;
 
     void ShowOptions(LibraryItem item)
     {
@@ -174,10 +176,13 @@ public sealed partial class LibraryPage : Page
     void ShowStatus()
     {
         if (Selected is not { } card) return;
-        bool night = Monitor == AppSettings.AllMonitors && Settings.Night.IsNow();
-        Status.Text = night ? "It is night, so the night wallpaper is showing."
-            : Settings.Monitors.TryGetValue(Monitor, out var current) && AppSettings.SameSource(current, card.Item.Source) ? "This is the wallpaper here now."
-            : Settings.Playlist.Enabled ? "A playlist is running." : "";
+        Status.Text = Settings.RuleFor(Monitor, Settings.Night.IsNow()) switch
+        {
+            WallpaperRule.Night => "It is night, so the night wallpaper is showing.",
+            WallpaperRule.Playlist => "A playlist is running.",
+            _ => Settings.SourceFor(Monitor) is { } current && AppSettings.SameSource(current, card.Item.Source)
+                ? "This is the wallpaper here now." : "",
+        };
     }
 
     void NameChanged(object sender, TextChangedEventArgs e)
@@ -218,6 +223,12 @@ public sealed partial class LibraryPage : Page
     void SetAsWallpaper(object sender, RoutedEventArgs e)
     {
         if (Selected is not { } card) return;
+        // Checked before saving, so that a mistake does not replace the wallpaper in use.
+        if (WallpaperSource.Problem(card.Item.Source, HasMpv) is { } problem)
+        {
+            App.MainWindow?.ShowError(problem);
+            return;
+        }
         Settings.SetWallpaper(Monitor, card.Item.Source);
         SettingsStore.Flush();
         ShowStatus();
