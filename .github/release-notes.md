@@ -1,7 +1,7 @@
-Early test build of Dynamic Wallpaper: video and web wallpapers behind your desktop icons on Windows 11 (64-bit).
+Dynamic Wallpaper: video and web wallpapers behind your desktop icons on Windows 11 (64-bit).
 
 **To try it**
-1. Download the zip below and unzip it somewhere permanent.
+1. Download the zip under **Assets** and unzip it somewhere permanent.
 2. Run `DynamicWallpaper.exe`. Windows may warn that it is unrecognised, because it is not signed.
 3. The settings window opens with sample wallpapers. Pick one and press **Set as wallpaper**, or add your own.
 

@@ -56,8 +56,9 @@ works on your PC. Then send `dynamicwallpaper.log` from `%LOCALAPPDATA%\DynamicW
 ("Open log folder" in the icon's menu).
 
 ## Publish a release
-In the **Actions** tab choose **Publish release**, then **Run workflow**. It publishes the newest build that
-passed its tests.
+Raise `<Version>` in `Directory.Build.props` and push to `main`: once the Windows tests pass, that version is
+published. Or, in the **Actions** tab, choose **Publish release**, **Run workflow**, and type a version
+(without the `v`) to publish the newest build that passed.
 
 ## Build
 Needs the .NET 10 SDK on Windows. See `.github/workflows/windows.yml` for the exact commands.
