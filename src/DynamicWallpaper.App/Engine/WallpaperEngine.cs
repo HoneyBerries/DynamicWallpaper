@@ -10,7 +10,7 @@ internal sealed class WallpaperEngine : IDisposable
     DesktopLayer.Layer? layer;
     AppSettings settings = new();
     string? playlistCurrent;
-    DateTime nextChange;
+    DateTime nextChange, nextLayerSearch;
     bool disposed, applied, muted, manuallyPaused, night;
 
     public event Action<string>? Problem;
@@ -25,6 +25,7 @@ internal sealed class WallpaperEngine : IDisposable
     void RetryNow()
     {
         foreach (var slot in slots) slot.RetryNow();
+        nextLayerSearch = default;
     }
 
     public bool ManuallyPaused
@@ -133,8 +134,17 @@ internal sealed class WallpaperEngine : IDisposable
             return;
         }
         if (slots.Count == 0) return; // only waiting for night to start or end
-        layer ??= DesktopLayer.FindLayer();
-        if (layer is null) return;
+        if (layer is null)
+        {
+            // Asking a hung Explorer blocks this thread, so wait a while between tries.
+            if (DateTime.UtcNow < nextLayerSearch) return;
+            layer = DesktopLayer.FindLayer();
+            if (layer is null)
+            {
+                nextLayerSearch = DateTime.UtcNow.AddSeconds(5);
+                return;
+            }
+        }
 
         var pause = settings.Pause;
         var state = system.Read(pause, manuallyPaused);

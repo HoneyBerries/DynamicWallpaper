@@ -28,6 +28,23 @@ public static class WallpaperSource
         return !broad.Any(b => b.Length > 0 && string.Equals(Path.TrimEndingDirectorySeparator(folder), Path.TrimEndingDirectorySeparator(b), StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Why this source cannot be shown, or null if it can.</summary>
+    public static string? Problem(string source, bool mpv)
+    {
+        var kind = Classify(source);
+        if (kind is WallpaperKind.Video or WallpaperKind.WebPage && !File.Exists(source))
+            return "File not found: " + source;
+        return kind switch
+        {
+            WallpaperKind.Unknown => "Unsupported file type: " + source,
+            WallpaperKind.Video when !mpv && !MediaPage.CanShow(source) =>
+                "This type of video needs mpv. Put it in the 'mpv' folder next to DynamicWallpaper.exe (see README).",
+            WallpaperKind.WebPage when !HasOwnFolder(source) =>
+                "Put the web page in a folder of its own, not directly in a drive, your user folder, Downloads, Desktop or Documents.",
+            _ => null,
+        };
+    }
+
     public static WallpaperKind Classify(string source)
     {
         if (string.IsNullOrWhiteSpace(source)) return WallpaperKind.Unknown;
