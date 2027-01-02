@@ -4,7 +4,7 @@
 foreach ($theme in 'Light', 'Dark') {
     Configure $video $theme @{ Pause = @{ Apps = @(@{ Process = 'game' }) }; Playlist = @{ Items = @($video) } }
     foreach ($page in 'library', 'playlist', 'performance', 'general') {
-        $p = Start-Process "$App\settings\DynamicWallpaper.Settings.exe" -ArgumentList "--page $page --select" -PassThru
+        $p = Start-Process "$App\DynamicWallpaper.Settings.exe" -ArgumentList "--page $page --select" -PassThru
         Start-Sleep 12; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; Shot "4-$($theme.ToLower())-$page"
         Check (-not $p.HasExited) "settings page $page ($theme) stays open"
         $p | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2

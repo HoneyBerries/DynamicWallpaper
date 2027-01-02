@@ -29,8 +29,8 @@ gh run watch <id> -R HoneyBerries/DynamicWallpaper
 gh run download <id> -R HoneyBerries/DynamicWallpaper -p 'screenshots-*'
 ```
 
-CI (`.github/workflows/windows.yml`) tests, publishes both programs into one folder, adds mpv
-(`scripts/package.ps1`), then runs `scripts/smoke-test.ps1` on Windows Server 2025 and Windows 11
+CI (`.github/workflows/windows.yml`) tests, publishes both programs, combines them
+and mpv into one folder (`scripts/package.ps1`), then runs `scripts/smoke-test.ps1` on Windows Server 2025 and Windows 11
 (ARM). A change to anything visible or to desktop behaviour is not verified until you have read `results.txt` and **looked at the
 screenshots**. The test is split by topic under `scripts/smoke/`; it depends on the command line
 switches, log message texts, and the names of controls in the settings window (it clicks them through
@@ -45,7 +45,9 @@ Separate processes, so a crash or hang in one player or the UI cannot take down 
 | --- | --- |
 | `Core` | Settings model and rules, plus the registry hooks both programs share. Tests cover only this. |
 | `App` | `DynamicWallpaper.exe`: tray icon, engine, desktop attachment, pausing (WinForms). |
-| `Settings` | WinUI 3 window, installed in the `settings\` subfolder. |
+| `Settings` | `DynamicWallpaper.Settings.exe`: the WinUI 3 window. |
+
+The two programs share one folder, so .NET ships once. `package.ps1` stops if they bring clashing files.
 
 mpv shows every wallpaper (video, GIF, picture), in another process per monitor. It is not in this repository:
 `scripts/package.ps1` downloads one fixed version, checks its hash and puts it in the `mpv\` subfolder, the only
