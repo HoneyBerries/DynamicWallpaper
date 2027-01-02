@@ -1,6 +1,6 @@
 namespace DynamicWallpaper.App.Diagnostics;
 
-/// <summary>Test 1: a plain coloured window behind the icons, with no video or web parts involved.</summary>
+/// <summary>Test 1: a plain coloured window behind the icons, with no video involved.</summary>
 internal static class DesktopTest
 {
     public static void Run()

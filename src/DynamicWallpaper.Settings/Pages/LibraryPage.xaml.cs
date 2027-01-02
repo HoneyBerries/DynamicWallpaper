@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using DynamicWallpaper.Core;
 using DynamicWallpaper.Settings.Services;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Windows.ApplicationModel.DataTransfer;
@@ -38,7 +37,7 @@ public sealed partial class LibraryPage : Page
         if (cards.Count > 0 && Environment.GetCommandLineArgs().Contains("--select")) Loaded += (_, _) => Gallery.SelectedIndex = 0;
     }
 
-    /// <summary>True while a file picker or dialog of this page is open.</summary>
+    /// <summary>True while a file picker of this page is open.</summary>
     public bool Choosing { get; private set; }
 
     string Monitor => ((Target)Monitors.SelectedItem).Key;
@@ -59,14 +58,14 @@ public sealed partial class LibraryPage : Page
         WallpaperCard? last = null;
         foreach (var source in sources)
         {
-            if (WallpaperSource.Classify(source) == WallpaperKind.Unknown) continue;
+            if (!WallpaperSource.IsSupported(source)) continue;
             bool known = Settings.Find(source) is not null;
             var item = Settings.Add(source);
             last = known ? cards.FirstOrDefault(c => c.Item == item) : AddCard(item);
         }
         if (last is null)
         {
-            App.MainWindow?.ShowError("Nothing there can be used as a wallpaper. Pick a video, picture, web page or web address.");
+            App.MainWindow?.ShowError("Nothing there can be used as a wallpaper. Pick a video or picture.");
             return;
         }
         ShowEmptyHint();
@@ -93,33 +92,6 @@ public sealed partial class LibraryPage : Page
     void AddFiles(object sender, RoutedEventArgs e) => AddFrom(Pickers.WallpaperFiles);
 
     void AddFolder(object sender, RoutedEventArgs e) => AddFrom(Pickers.WallpaperFolder);
-
-    async void AddWebsite(object sender, RoutedEventArgs e)
-    {
-        var address = new TextBox { PlaceholderText = "https://" };
-        AutomationProperties.SetName(address, "Web address");
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            RequestedTheme = ActualTheme, // dialogs do not inherit the window's theme by themselves
-            Title = "Add a website",
-            Content = address,
-            PrimaryButtonText = "Add",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-        };
-        Choosing = true;
-        try
-        {
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-        }
-        finally { Choosing = false; }
-        var text = address.Text.Trim();
-        if (text.Length == 0) return;
-        if (!text.Contains("://")) text = "https://" + text;
-        if (!Uri.TryCreate(text, UriKind.Absolute, out _)) text = ""; // reported by Add
-        Add(new List<string> { text });
-    }
 
     void DragOverGallery(object sender, DragEventArgs e)
     {
@@ -150,12 +122,6 @@ public sealed partial class LibraryPage : Page
         loading = true;
         Details.Visibility = Visibility.Visible;
         ItemName.Text = card.Item.Name;
-        bool video = WallpaperSource.Classify(card.Item.Source) == WallpaperKind.Video;
-        VideoOptions.Visibility = video ? Visibility.Visible : Visibility.Collapsed;
-        bool mpv = HasMpv;
-        MpvHint.Visibility = mpv ? Visibility.Collapsed : Visibility.Visible;
-        Speed.IsEnabled = mpv;
-        Volume.Header = video ? "Volume" : "Volume (web pages are just on or off)";
         ShowOptions(card.Item);
         ShowStatus();
         loading = false;

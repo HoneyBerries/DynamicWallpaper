@@ -35,7 +35,7 @@ public sealed record AppCommand(CommandKind Kind, string? Source = null, int Mon
         try
         {
             // The running app has its own current folder, so a relative path is resolved here.
-            if (WallpaperSource.Classify(source) != WallpaperKind.WebUrl) source = Path.GetFullPath(source);
+            source = Path.GetFullPath(source);
         }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
 

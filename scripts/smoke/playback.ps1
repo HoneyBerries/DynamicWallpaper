@@ -1,42 +1,23 @@
-# Playing, pausing and surviving trouble, without and with mpv.
+# Playing, pausing and surviving trouble.
 
-# 2a. Without mpv, the web player plays the video itself. Silent and audible videos pause differently.
-foreach ($case in @{ File = $video; Volume = 0; Name = 'silent' }, @{ File = "$media\tone.mp4"; Volume = 40; Name = 'audible' }) {
-    $name = $case.Name
-    Configure $case.File 'System' @{ Library = @(@{ Source = $case.File; Name = 'Clip'; Volume = $case.Volume }) }
-    StartApp; Desktop; Shot "2a-$name-without-mpv"
-    Check (Moves 2) "without mpv, the $name video is moving"
-    PressPause 'Pausing .*paused by you' "without mpv, the $name video pauses"
-    Start-Sleep 3; Shot "2a-$name-paused"
-    Check (@((Sample) | Sort-Object -Unique).Count -gt 5) "without mpv, the paused $name video keeps its picture"
-    Check (StandsStill) "without mpv, the paused $name video stands still"
-    $used = CpuUse msedgewebview2 3
-    Check ($used -lt 1) "without mpv, the paused $name video uses little CPU ($used s in 3 s)"
-    PressPause 'Resuming' "without mpv, the $name video resumes"
-    Start-Sleep 4; Shot "2a-$name-resumed"
-    Check (Moves 2) "without mpv, the $name video moves again"
-    Usage
-    StopAll
-}
-$failed = LogCount 'Web player failed'
-Configure "$media\oldcodec.mp4" 'System'
+# 2. If mpv has gone missing, for example because a virus scanner took it, the app says so.
+Rename-Item "$App\mpv" 'mpv-away'
+$missing = LogCount 'mpv, is missing'
+Configure $video 'System'
 Tell '--background'
-Check (WaitLog 'Web player failed' $failed 40) "without mpv, a format it cannot play is reported"
+Check (WaitLog 'mpv, is missing' $missing) "a missing mpv is reported"
 StopAll
+Rename-Item "$App\mpv-away" 'mpv'
 
-# The rest is done with mpv installed.
-$mpv = Get-ChildItem "$env:ChocolateyInstall\lib\mpv*" -Recurse -Filter mpv.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($mpv) { Copy-Item "$($mpv.DirectoryName)\*" "$App\mpv" -Recurse -Force } else { Note "FAILED: mpv could not be installed" }
-
-# 2 and 3. A video and a web page play behind the icons.
+# 3. A video and a picture show behind the icons, with the mpv that comes with the app.
 Configure $video 'System'; StartApp; Desktop; Shot "2-video"
 Check (Moves 2) "the video is moving"
-Check ([bool](Get-Process mpv -ErrorAction SilentlyContinue)) "mpv is running"
+Check (Playing $video) "mpv is playing the video"
 Usage
 StopAll
-Configure $web 'System'; StartApp; Desktop; Shot "3-web"
-Check (Moves 4) "the web page is animating"
-Usage
+Configure $picture 'System'; StartApp; Desktop; Shot "3-picture"
+Check (Playing $picture) "mpv is showing the picture"
+Check (StandsStill) "the picture stands still"
 StopAll
 
 # 4. A maximised window pauses the wallpaper, and it resumes afterwards.
@@ -56,6 +37,8 @@ Check (Moves 2) "moving again after resuming"
 
 # 5. Keyboard shortcut.
 PressPause 'Pausing .*paused by you' "Ctrl+Alt+Shift+P pauses"
+Start-Sleep 2; Shot "5-paused"
+Check (StandsStill) "a paused video stands still"
 PressPause 'Resuming' "Ctrl+Alt+Shift+P resumes"
 
 # 6. A player that dies is replaced.

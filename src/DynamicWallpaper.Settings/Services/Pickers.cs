@@ -12,7 +12,7 @@ internal static class Pickers
     {
         var picker = new FileOpenPicker();
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Window);
-        foreach (var extension in WallpaperSource.AllExtensions)
+        foreach (var extension in WallpaperSource.Extensions)
             picker.FileTypeFilter.Add(extension);
         var files = await picker.PickMultipleFilesAsync();
         return files.Count == 0 ? null : files.Select(f => f.Path).ToList();
@@ -30,7 +30,7 @@ internal static class Pickers
 
     public static IReadOnlyList<string> InFolder(string folder) =>
         Directory.EnumerateFiles(folder)
-            .Where(f => WallpaperSource.Classify(f) == WallpaperKind.Video)
+            .Where(WallpaperSource.IsSupported)
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
 }

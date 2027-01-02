@@ -77,7 +77,7 @@ function CpuUse($name, $seconds) {
     [math]::Round($b - $a, 2)
 }
 function Usage {
-    foreach ($name in 'DynamicWallpaper', 'DynamicWallpaper.WebPlayer', 'mpv', 'msedgewebview2') {
+    foreach ($name in 'DynamicWallpaper', 'mpv') {
         $all = Get-Process $name -ErrorAction SilentlyContinue
         if (-not $all) { continue }
         $memory = [math]::Round(($all | Measure-Object WorkingSet64 -Sum).Sum / 1MB)
@@ -86,10 +86,13 @@ function Usage {
     }
 }
 
+# True if mpv is playing this file.
+function Playing($file) { [bool](Get-CimInstance Win32_Process -Filter "Name = 'mpv.exe'" | Where-Object { "$($_.CommandLine)".Contains($file) }) }
+
 function Configure($source, $theme, $extra) {
     $settings = @{
         Monitors = @{ '*' = $source }
-        Library = @(@{ Source = $video; Name = 'Colour bars' }, @{ Source = $second; Name = 'Fractal' }, @{ Source = $web; Name = 'Drift' })
+        Library = @(@{ Source = $video; Name = 'Colour bars' }, @{ Source = $second; Name = 'Fractal' }, @{ Source = $picture; Name = 'Still' })
         Pause = @{ WhenCovered = $false; OnBattery = $false; OnRemoteDesktop = $false; OnFullScreen = $false }
         Theme = $theme
     }

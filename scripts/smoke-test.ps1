@@ -35,15 +35,13 @@ $purple = [System.Drawing.Color]::FromArgb(147, 112, 219).ToArgb()
 Check (@($points | Where-Object { $_ -eq $purple }).Count -gt $points.Count / 2) "colour test shows behind the icons"
 StopAll
 
-choco install mpv ffmpeg -y --no-progress | Out-Null
+choco install ffmpeg -y --no-progress | Out-Null
 $media = Join-Path (Split-Path $Out) "media"
 New-Item -ItemType Directory -Force $media | Out-Null
 ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -t 5 -pix_fmt yuv420p "$media\bars.mp4"
 ffmpeg -y -loglevel error -f lavfi -i mandelbrot=size=1280x720:rate=30 -t 5 -pix_fmt yuv420p "$media\fractal.mp4"
-$video = "$media\bars.mp4"; $second = "$media\fractal.mp4"; $web = "$App\samples\Drift\Drift.html"
-# A clip with a sound track, and one in a format only mpv can play.
-ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 -t 30 -pix_fmt yuv420p -shortest "$media\tone.mp4"
-ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=30 -t 3 -c:v mpeg4 "$media\oldcodec.mp4"
+ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=1280x720 -frames:v 1 "$media\still.png"
+$video = "$media\bars.mp4"; $second = "$media\fractal.mp4"; $picture = "$media\still.png"
 New-Item -ItemType Directory -Force $config | Out-Null
 
 . "$PSScriptRoot\smoke\playback.ps1"

@@ -2,7 +2,6 @@
   <Folder Name="/src/">
     <Project Path="src/DynamicWallpaper.App/DynamicWallpaper.App.csproj" />
     <Project Path="src/DynamicWallpaper.Core/DynamicWallpaper.Core.csproj" />
-    <Project Path="src/DynamicWallpaper.WebPlayer/DynamicWallpaper.WebPlayer.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DynamicWallpaper.Tests/DynamicWallpaper.Tests.csproj" />

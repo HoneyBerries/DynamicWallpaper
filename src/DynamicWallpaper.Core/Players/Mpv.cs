@@ -5,12 +5,11 @@ namespace DynamicWallpaper.Core;
 
 public static class Mpv
 {
-    /// <summary>mpv.exe in the app's "mpv" folder or next to the app, or null if it is not installed.</summary>
+    /// <summary>The mpv.exe that comes with the app, or null if it has gone missing.</summary>
     public static string? Find(string appFolder)
     {
-        // Only our own folders: launcher-style installs on PATH start mpv as a second process we cannot track.
-        string[] candidates = [Path.Combine(appFolder, "mpv", "mpv.exe"), Path.Combine(appFolder, "mpv.exe")];
-        return candidates.FirstOrDefault(File.Exists);
+        var exe = Path.Combine(appFolder, "mpv", "mpv.exe");
+        return File.Exists(exe) ? exe : null;
     }
 
     public static IReadOnlyList<string> Arguments(string file, string pipeName, LibraryItem options, int volume) =>

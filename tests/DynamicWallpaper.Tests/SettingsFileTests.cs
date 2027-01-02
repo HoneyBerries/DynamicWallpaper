@@ -42,27 +42,10 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
-    public void TheFirstSettingsHoldTheSamples()
-    {
-        Directory.CreateDirectory(Path.Combine(folder, "samples", "Waves"));
-        File.WriteAllText(Path.Combine(folder, "samples", "Waves", "Waves.html"), "");
-
-        SettingsFile.CreateIfMissing(path, Path.Combine(folder, "samples"));
-        Assert.Equal("Waves", Assert.Single(SettingsFile.Load(path).Library).Name);
-
-        File.WriteAllText(path, "{}");
-        SettingsFile.CreateIfMissing(path, Path.Combine(folder, "samples"));
-        Assert.Empty(SettingsFile.Load(path).Library);
-    }
-
-    [Fact]
     public void TheCopyFromBeforeTheLastSaveStandsInForAMissingFile()
     {
         File.WriteAllText(path + ".bak", """{ "MuteAll": true }""");
 
-        SettingsFile.CreateIfMissing(path, folder);
-
-        Assert.False(File.Exists(path));
         Assert.True(SettingsFile.Load(path).MuteAll);
     }
 
