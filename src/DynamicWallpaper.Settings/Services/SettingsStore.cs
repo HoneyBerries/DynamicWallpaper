@@ -17,8 +17,7 @@ internal static class SettingsStore
     /// <summary>Raised with a message when saving fails.</summary>
     public static event Action<string>? Failed;
 
-    // The tray app sits one folder above this program.
-    public static string TrayApp => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "DynamicWallpaper.exe"));
+    public static string TrayApp => Path.Combine(AppContext.BaseDirectory, "DynamicWallpaper.exe");
 
     /// <summary>Saves after a short pause, so that dragging a slider does not save dozens of times.</summary>
     public static void Changed()

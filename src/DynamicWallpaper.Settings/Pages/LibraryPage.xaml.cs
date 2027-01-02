@@ -127,7 +127,7 @@ public sealed partial class LibraryPage : Page
         loading = false;
     }
 
-    static bool HasMpv => Mpv.Find(Path.GetDirectoryName(SettingsStore.TrayApp)!) is not null;
+    static bool HasMpv => Mpv.Find(AppContext.BaseDirectory) is not null;
 
     void ShowOptions(LibraryItem item)
     {

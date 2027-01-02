@@ -125,7 +125,7 @@ internal sealed class TrayApp : ApplicationContext
 
     void ShowSettings()
     {
-        var exe = Path.Combine(AppContext.BaseDirectory, "settings", "DynamicWallpaper.Settings.exe");
+        var exe = Path.Combine(AppContext.BaseDirectory, "DynamicWallpaper.Settings.exe");
         try { System.Diagnostics.Process.Start(exe)?.Dispose(); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException)
         {

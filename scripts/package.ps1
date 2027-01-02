@@ -1,6 +1,22 @@
-# Adds the files that sit next to the programs, and the video player.
+# Makes the folder people download: both programs, the video player and the files next to them.
 $ErrorActionPreference = 'Stop'
 $dist = "dist/DynamicWallpaper"
+
+# The programs share one folder, so that .NET is in it only once. Where they bring different versions of a file,
+# the tray app's stays: its .NET includes Windows Forms, and can do all that the other one can.
+$mayDiffer = 'DynamicWallpaper.Core.dll', 'DynamicWallpaper.Core.pdb', 'Microsoft.VisualBasic.dll', 'System.Drawing.dll'
+$settings = (Resolve-Path dist/settings).Path
+foreach ($file in Get-ChildItem $settings -Recurse -File) {
+    $target = Join-Path $dist ([IO.Path]::GetRelativePath($settings, $file.FullName))
+    if (-not (Test-Path $target)) {
+        New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
+        Copy-Item $file.FullName $target
+    }
+    elseif ($file.Name -notin $mayDiffer -and (Get-FileHash $file.FullName).Hash -ne (Get-FileHash $target).Hash) {
+        throw "Both programs bring their own version of $($file.Name)"
+    }
+}
+
 Copy-Item README.md, LICENSE $dist
 Set-Content "$dist/Test desktop.bat" "@echo off`r`nstart `"`" `"%~dp0DynamicWallpaper.exe`" --test" -Encoding ascii
 
