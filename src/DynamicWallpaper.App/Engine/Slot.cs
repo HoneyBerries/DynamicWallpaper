@@ -44,7 +44,7 @@ internal sealed class Slot
 
     /// <summary>
     /// There can be no player for now: drop the old wallpaper at once and retry less often. Not for good,
-    /// as the drive may still be connecting, or mpv may be added.
+    /// as the drive may still be connecting.
     /// </summary>
     public void Unavailable()
     {

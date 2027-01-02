@@ -13,7 +13,6 @@ public class CommandTests
         Assert.Equal(new AppCommand(CommandKind.TogglePause), AppCommand.Parse(["--toggle"]));
         var set = AppCommand.Parse(["--monitor", "2", "--set", "clip.mp4"]);
         Assert.Equal(new AppCommand(CommandKind.Set, Path.GetFullPath("clip.mp4"), 2), set);
-        Assert.Equal("https://example.com", AppCommand.Parse(["--set", "https://example.com"])!.Source);
     }
 
     [Theory]

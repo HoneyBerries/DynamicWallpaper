@@ -19,10 +19,6 @@
             <ToggleSwitch x:Name="Mute" Header="Mute all wallpapers" Toggled="Changed" />
             <ToggleSwitch x:Name="Span" Header="Stretch one wallpaper across all monitors" Toggled="Changed" />
 
-            <TextBlock Text="Web wallpapers" Style="{StaticResource SectionTitle}" />
-            <ToggleSwitch x:Name="Scripts" Header="Let web pages run scripts (only for pages you trust)" Toggled="Changed" />
-            <ToggleSwitch x:Name="Internet" Header="Let local web pages use the internet" Toggled="Changed" />
-
             <TextBlock Text="Help" Style="{StaticResource SectionTitle}" />
             <Button Content="Open log folder" Click="OpenLogs" />
         </StackPanel>

@@ -1,6 +1,6 @@
 # Dynamic Wallpaper
 
-Video and web wallpapers for Windows 11, written in C#.
+Video and picture wallpapers for Windows 11, written in C#.
 It is an early version: it is tested automatically on Windows build machines, but has not yet been tried
 on a personal PC with a graphics card or with several monitors.
 
@@ -8,19 +8,16 @@ on a personal PC with a graphics card or with several monitors.
 1. Download the zip from the **Releases** page. If there is no release yet, open the **Actions** tab, choose
    the newest green "Windows build" run, and download **DynamicWallpaper** (you need to be signed in to
    GitHub). Unzip it somewhere permanent.
-2. Double-click **DynamicWallpaper.exe**. The settings window opens with a few sample wallpapers.
-3. Pick one and press **Set as wallpaper**, or add your own videos, pictures and web pages.
+2. Double-click **DynamicWallpaper.exe**. The settings window opens.
+3. Press **Add files**, pick a video or picture, and press **Set as wallpaper**.
 
 Windows may warn that the app is unrecognised because it is not signed.
 
-### Optional: mpv
-MP4, WebM and MOV videos, GIFs and pictures play without anything extra. Installing
-[mpv](https://mpv.io/installation/) (version 0.39 or newer) adds every other format, volume and speed
-control, and seamless looping. Copy `mpv.exe` and the files next to it into the `mpv` folder, then
-choose **Restart wallpapers** from the icon near the clock.
+Nothing else needs installing. The download includes [mpv](https://mpv.io), the separate program that plays the
+wallpapers; keep the `mpv` folder next to `DynamicWallpaper.exe`.
 
 ## What it does
-- A video, picture, web page or website behind your icons: per monitor, or one stretched across all.
+- A video, GIF or picture behind your icons: per monitor, or one stretched across all.
 - A playlist that changes the wallpaper on a timer, fading from one to the next.
 - A different wallpaper at night, between times you choose.
 - Changing the wallpaper straight from the icon's menu.
@@ -44,10 +41,6 @@ DynamicWallpaper.exe --pause | --resume | --toggle | --mute | --unmute | --next 
 ```
 
 ## Limits
-- Web wallpapers cannot react to the mouse or to music.
-- Scripts in web pages are off unless you turn them on. Give each web wallpaper its own folder,
-  and only run pages you trust: the internet block is not a full sandbox when scripts are on.
-- Without mpv, a video with sound starts again from the beginning after a pause.
 - Monitor choices may swap if Windows renumbers monitors.
 
 ## If something goes wrong

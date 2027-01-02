@@ -27,30 +27,33 @@ Start-Process "$App\DynamicWallpaper.exe"
 $window = SettingsWindow
 Check ($null -ne $window) "the first start opens the settings window"
 Start-Sleep 6; Shot "9-first-run"
-Check (@((ReadSettings).Library | Where-Object { $_.Source -match 'Waves\.html$' }).Count -eq 1) "the samples are in the library on first start"
+Check ($null -ne (Element $window 'Add a video or picture, or drop files here.' 'Text')) "an empty library says what to do"
+
+# Wallpapers added from outside, as the file picker cannot be used from here.
+$attached = LogCount 'Desktop: attached'
+Tell "--set `"$second`""
+Check (WaitLog 'Desktop: attached' $attached 40) "the first wallpaper can be set"
+$attached = LogCount 'Desktop: attached'
+Tell "--set `"$video`""
+Check (WaitLog 'Desktop: attached' $attached 40) "a second wallpaper can be set"
+Start-Sleep 3; Shot "9-library"
 
 $attached = LogCount 'Desktop: attached'
-Choose (Element $window 'Waves' 'ListItem')
+Choose (Element $window 'fractal' 'ListItem')
 Press (Element $window 'Set as wallpaper' 'Button')
-Check (WaitLog 'Desktop: attached' $attached 40) "'Set as wallpaper' shows the chosen sample"
-Desktop; Start-Sleep 3; Shot "9-sample-wallpaper"
-Check (Moves 4) "the sample is animating"
+Check (WaitLog 'Desktop: attached' $attached 40) "'Set as wallpaper' shows the chosen wallpaper"
+Desktop; Shot "9-chosen-wallpaper"
+Check (Playing $second) "the chosen wallpaper is playing"
 
 $window = OpenSettings
-Choose (Element $window 'Waves' 'ListItem')
+Choose (Element $window 'fractal' 'ListItem')
 Press (Element $window 'Stop showing on this monitor' 'Button')
 Start-Sleep 5
-Check (-not (Get-Process DynamicWallpaper.WebPlayer -ErrorAction SilentlyContinue)) "'Stop showing' removes the wallpaper"
-
-Press (Element $window 'Add website' 'Button')
-Start-Sleep 1
-TypeInto (Element $window 'Web address' 'Edit') 'example.com'
-Press (Element $window 'Add' 'Button')
-Check (@((ReadSettings).Library.Source) -contains 'https://example.com') "a website can be added"
+Check (-not (Get-Process mpv -ErrorAction SilentlyContinue)) "'Stop showing' removes the wallpaper"
 
 Choose (Element $window 'Playlist' 'ListItem')
-Flip (Element $window 'Aurora' 'CheckBox')
-Flip (Element $window 'Waves' 'CheckBox')
+Flip (Element $window 'bars' 'CheckBox')
+Flip (Element $window 'fractal' 'CheckBox')
 Flip (Element $window 'Play a playlist')
 Start-Sleep 2
 Check (@((ReadSettings).Playlist.Items).Count -eq 2 -and (ReadSettings).Playlist.Enabled) "a playlist can be made"
@@ -60,9 +63,9 @@ Flip (Element $window 'Show another wallpaper at night')
 $list = Element $window 'Night wallpaper' 'ComboBox'
 Reveal $list
 Expand $list
-Choose (Element $window 'Drift' 'ListItem')
+Choose (Element $window 'bars' 'ListItem')
 $night = (ReadSettings).Night
-Check ($night.Enabled -and $night.Source -match 'Drift\.html$') "a night wallpaper can be chosen"
+Check ($night.Enabled -and $night.Source -eq $video) "a night wallpaper can be chosen"
 Shot "9-night"
 Flip (Element $window 'Show another wallpaper at night')
 

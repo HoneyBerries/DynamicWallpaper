@@ -35,7 +35,7 @@ internal sealed class TrayApp : ApplicationContext
         var ui = SynchronizationContext.Current!;
         reloadWait = ThreadPool.RegisterWaitForSingleObject(reload, (_, _) => ui.Post(_ => Load(), null), null, Timeout.Infinite, false);
 
-        Prepare();
+        FollowMove();
         Load();
         commands = new CommandPipe(received => ui.Post(_ => Run(received), null));
         if (command is not null) Run(command);
@@ -43,18 +43,16 @@ internal sealed class TrayApp : ApplicationContext
         if (showMenu) tray.ShowMenu();
     }
 
-    // Things to put right before the first wallpaper starts.
-    static void Prepare()
+    // The Windows hooks name this program's place, which may have changed since they were made.
+    static void FollowMove()
     {
         try
         {
-            SettingsFile.CreateIfMissing(AppPaths.SettingsFile, Path.Combine(AppContext.BaseDirectory, "samples"));
             ShellIntegration.PointAt(Environment.ProcessPath!);
-            WebProfiles.Prune(SettingsFile.Load(AppPaths.SettingsFile));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            Log.Write("Preparing failed: " + e.Message);
+            Log.Write("Could not update the Windows hooks: " + e.Message);
         }
     }
 

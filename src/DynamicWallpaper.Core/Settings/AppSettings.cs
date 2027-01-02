@@ -25,8 +25,6 @@ public sealed class AppSettings
     public bool MuteAll { get; set; }
     public bool ShowTrayIcon { get; set; } = true;
     public bool Hotkeys { get; set; } = true;
-    public bool AllowWebScripts { get; set; }
-    public bool AllowWebInternet { get; set; }
     /// <summary>"System", "Light" or "Dark".</summary>
     public string Theme { get; set; } = "System";
 

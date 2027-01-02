@@ -14,10 +14,7 @@ public sealed class LibraryItem
     public int Contrast { get; set; }
     public int Saturation { get; set; }
 
-    public static string DefaultName(string source) =>
-        WallpaperSource.Classify(source) == WallpaperKind.WebUrl && Uri.TryCreate(source, UriKind.Absolute, out var url)
-            ? url.Host
-            : Path.GetFileNameWithoutExtension(source);
+    public static string DefaultName(string source) => Path.GetFileNameWithoutExtension(source);
 
     public void Normalize()
     {

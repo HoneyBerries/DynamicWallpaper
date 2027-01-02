@@ -6,22 +6,13 @@ namespace DynamicWallpaper.Tests;
 public class SourceTests
 {
     [Theory]
-    [InlineData(@"C:\a\b.MP4", WallpaperKind.Video)]
-    [InlineData(@"C:\a\index.html", WallpaperKind.WebPage)]
-    [InlineData("https://example.com/x.mp4", WallpaperKind.WebUrl)]
-    [InlineData(@"C:\a\tool.exe", WallpaperKind.Unknown)]
-    [InlineData("", WallpaperKind.Unknown)]
-    public void SourcesAreClassified(string source, WallpaperKind kind) =>
-        Assert.Equal(kind, WallpaperSource.Classify(source));
-
-    [Fact]
-    public void WebPagesNeedTheirOwnFolder()
-    {
-        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        Assert.False(WallpaperSource.HasOwnFolder(Path.Combine(Path.GetPathRoot(profile)!, "a.html")));
-        Assert.False(WallpaperSource.HasOwnFolder(Path.Combine(profile, "a.html")));
-        Assert.True(WallpaperSource.HasOwnFolder(Path.Combine(profile, "walls", "rain", "a.html")));
-    }
+    [InlineData(@"C:\a\b.MP4", true)]
+    [InlineData(@"C:\a\b.webp", true)]
+    [InlineData(@"C:\a\index.html", false)]
+    [InlineData("https://example.com", false)]
+    [InlineData("", false)]
+    public void OnlyVideosAndPicturesAreSupported(string source, bool supported) =>
+        Assert.Equal(supported, WallpaperSource.IsSupported(source));
 
     [Fact]
     public void AWallpaperThatCannotBeShownSaysWhy()
@@ -30,11 +21,10 @@ public class SourceTests
         var video = Path.Combine(folder, "clip.mkv");
         File.WriteAllText(video, "");
 
-        Assert.Null(WallpaperSource.Problem(video, mpv: true));
-        Assert.Contains("needs mpv", WallpaperSource.Problem(video, mpv: false));
-        Assert.Contains("File not found", WallpaperSource.Problem(Path.Combine(folder, "gone.mp4"), mpv: true));
-        Assert.Contains("Unsupported", WallpaperSource.Problem("notes.txt", mpv: true));
-        Assert.Null(WallpaperSource.Problem("https://example.com", mpv: false));
+        Assert.Null(WallpaperSource.Problem(video, hasMpv: true));
+        Assert.Contains("mpv, is missing", WallpaperSource.Problem(video, hasMpv: false));
+        Assert.Contains("File not found", WallpaperSource.Problem(Path.Combine(folder, "gone.mp4"), hasMpv: true));
+        Assert.Contains("Unsupported", WallpaperSource.Problem("notes.txt", hasMpv: true));
         Directory.Delete(folder, true);
     }
 

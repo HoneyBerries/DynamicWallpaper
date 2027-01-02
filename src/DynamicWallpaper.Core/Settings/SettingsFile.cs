@@ -48,17 +48,6 @@ public static class SettingsFile
         return settings;
     }
 
-    /// <summary>Writes the first settings file, with the sample wallpapers already in the library.</summary>
-    public static void CreateIfMissing(string path, string samplesFolder)
-    {
-        if (File.Exists(path) || File.Exists(path + ".bak")) return;
-        var settings = new AppSettings();
-        if (Directory.Exists(samplesFolder))
-            foreach (var page in Directory.EnumerateFiles(samplesFolder, "*.html", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase))
-                settings.Add(page);
-        Save(settings, path);
-    }
-
     /// <summary>Reads, changes and saves in one turn, so that nothing the other program saves in between is lost.</summary>
     public static void Update(string path, Action<AppSettings> change, AppSettings? fallback = null)
     {

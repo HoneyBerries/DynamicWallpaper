@@ -1,11 +1,11 @@
-Dynamic Wallpaper: video and web wallpapers behind your desktop icons on Windows 11 (64-bit).
+Dynamic Wallpaper: video and picture wallpapers behind your desktop icons on Windows 11 (64-bit).
 
 **To try it**
 1. Download the zip under **Assets** and unzip it somewhere permanent.
 2. Run `DynamicWallpaper.exe`. Windows may warn that it is unrecognised, because it is not signed.
-3. The settings window opens with sample wallpapers. Pick one and press **Set as wallpaper**, or add your own.
+3. The settings window opens. Press **Add files**, pick a video or picture, and press **Set as wallpaper**.
 
-Nothing else needs installing on Windows 11. [mpv](https://mpv.io/installation/) is optional and adds more video formats, volume levels and speed control (see the README).
+Nothing else needs installing. The download includes [mpv](https://mpv.io), which plays the wallpapers.
 
 **Sound** is off unless you turn up a wallpaper's **Volume**.
 

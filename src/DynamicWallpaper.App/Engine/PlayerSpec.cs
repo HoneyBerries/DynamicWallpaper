@@ -6,8 +6,7 @@ namespace DynamicWallpaper.App.Engine;
 /// </summary>
 internal sealed record PlayerSpec(
     string Monitor, string Source, RectI Bounds, int Volume,
-    double Speed, FitMode Fit, int Brightness, int Contrast, int Saturation,
-    bool Scripts, bool Internet)
+    double Speed, FitMode Fit, int Brightness, int Contrast, int Saturation)
 {
     public LibraryItem Options => new()
     {

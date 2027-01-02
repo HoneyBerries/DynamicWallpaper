@@ -18,7 +18,6 @@
             <ComboBox x:Name="Monitors" MinWidth="220" SelectionChanged="MonitorChanged" />
             <Button Content="Add files" Style="{ThemeResource AccentButtonStyle}" Click="AddFiles" />
             <Button Content="Add folder" Click="AddFolder" />
-            <Button Content="Add website" Click="AddWebsite" />
         </StackPanel>
 
         <GridView x:Name="Gallery" Grid.Row="2" SelectionMode="Single" SelectionChanged="SelectionChanged"
@@ -27,17 +26,16 @@
                 <DataTemplate x:DataType="services:WallpaperCard">
                     <StackPanel Width="180" Spacing="6" Margin="4">
                         <Grid Height="102" CornerRadius="6" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
-                            <FontIcon Glyph="{x:Bind Glyph}" FontSize="32" />
+                            <FontIcon Glyph="&#xE714;" FontSize="32" />
                             <Image Source="{x:Bind Thumbnail, Mode=OneWay}" Stretch="UniformToFill" />
                         </Grid>
                         <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{x:Bind Kind}" Style="{StaticResource Hint}" />
                     </StackPanel>
                 </DataTemplate>
             </GridView.ItemTemplate>
         </GridView>
         <TextBlock x:Name="Empty" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
-                   IsHitTestVisible="False" Text="Add a video, picture or web page, or drop files here." />
+                   IsHitTestVisible="False" Text="Add a video or picture, or drop files here." />
 
         <Border x:Name="Details" Grid.Row="2" Grid.Column="1" Width="260" Style="{StaticResource Card}" Visibility="Collapsed">
             <ScrollViewer>
@@ -46,20 +44,16 @@
                     <Button Content="Set as wallpaper" HorizontalAlignment="Stretch" Style="{ThemeResource AccentButtonStyle}" Click="SetAsWallpaper" />
                     <TextBlock x:Name="Status" Style="{StaticResource Hint}" />
                     <Slider x:Name="Volume" Header="Volume" Minimum="0" Maximum="100" ValueChanged="OptionSlid" />
-                    <StackPanel x:Name="VideoOptions" Spacing="10">
-                        <TextBlock x:Name="MpvHint" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   Text="Without mpv, sound is simply on or off and the speed cannot change. See the README to add mpv." />
-                        <Slider x:Name="Speed" Header="Speed (percent)" Minimum="25" Maximum="400" StepFrequency="5" ValueChanged="OptionSlid" />
-                        <ComboBox x:Name="Fit" Header="Picture size" HorizontalAlignment="Stretch" SelectionChanged="FitChanged">
-                            <ComboBoxItem Content="Fill the screen" />
-                            <ComboBoxItem Content="Fit inside the screen" />
-                            <ComboBoxItem Content="Stretch" />
-                        </ComboBox>
-                        <Slider x:Name="Brightness" Header="Brightness" Minimum="-100" Maximum="100" ValueChanged="OptionSlid" />
-                        <Slider x:Name="Contrast" Header="Contrast" Minimum="-100" Maximum="100" ValueChanged="OptionSlid" />
-                        <Slider x:Name="Saturation" Header="Saturation" Minimum="-100" Maximum="100" ValueChanged="OptionSlid" />
-                        <Button Content="Reset picture settings" Click="ResetOptions" />
-                    </StackPanel>
+                    <Slider x:Name="Speed" Header="Speed (percent)" Minimum="25" Maximum="400" StepFrequency="5" ValueChanged="OptionSlid" />
+                    <ComboBox x:Name="Fit" Header="Picture size" HorizontalAlignment="Stretch" SelectionChanged="FitChanged">
+                        <ComboBoxItem Content="Fill the screen" />
+                        <ComboBoxItem Content="Fit inside the screen" />
+                        <ComboBoxItem Content="Stretch" />
+                    </ComboBox>
+                    <Slider x:Name="Brightness" Header="Brightness" Minimum="-100" Maximum="100" ValueChanged="OptionSlid" />
+                    <Slider x:Name="Contrast" Header="Contrast" Minimum="-100" Maximum="100" ValueChanged="OptionSlid" />
+                    <Slider x:Name="Saturation" Header="Saturation" Minimum="-100" Maximum="100" ValueChanged="OptionSlid" />
+                    <Button Content="Reset picture settings" Click="ResetOptions" />
                     <Button Content="Stop showing on this monitor" HorizontalAlignment="Stretch" Click="ClearMonitor" />
                     <Button Content="Remove from library" HorizontalAlignment="Stretch" Click="RemoveItem" />
                 </StackPanel>
